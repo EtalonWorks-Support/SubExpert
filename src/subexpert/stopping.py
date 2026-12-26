@@ -20,23 +20,32 @@ import threading
 
 
 def _stop(number, _frame):
+    for each in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGHUP", None)):
+        if each is not None:
+            signal.signal(each, signal.SIG_IGN)  # a second press must not break into the clean-up
     raise SystemExit(128 + number)  # unwinds, so that temporary and part files are removed
 
 
 @contextlib.contextmanager
 def tidily():
-    """Within this, SIGTERM and a closed terminal (SIGHUP, unless ignored as under nohup) unwind the program. Only the
-    main thread may say so; elsewhere nothing changes."""
+    """Within this, SIGTERM, Ctrl-C (SIGINT) and a closed terminal (SIGHUP) unwind the program. After the first, others are ignored while it unwinds.
+    Ctrl-C and a closed terminal stay ignored where they were (a background job, nohup). Only the main thread may say
+    so; elsewhere nothing changes."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
     numbers = [signal.SIGTERM]
-    hangup = getattr(signal, "SIGHUP", None)  # Windows has none
-    if hangup is not None and signal.getsignal(hangup) != signal.SIG_IGN:
-        numbers.append(hangup)
+    for number in (signal.SIGINT, getattr(signal, "SIGHUP", None)):  # Windows has no SIGHUP
+        if number is not None and signal.getsignal(number) != signal.SIG_IGN:
+            numbers.append(number)
     before = {number: signal.signal(number, _stop) for number in numbers}
     try:
         yield
     finally:
         for number, handler in before.items():
             signal.signal(number, signal.SIG_DFL if handler is None else handler)
+
+
+def leave_to_the_parent():
+    """For a worker process: Ctrl-C reaches it too, and the parent is the one to act on it."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)

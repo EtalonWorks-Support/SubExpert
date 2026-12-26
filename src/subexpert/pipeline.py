@@ -35,7 +35,7 @@ from astropy.time import Time
 from astropy.wcs.utils import proj_plane_pixel_scales
 from scipy.ndimage import binary_dilation
 
-from . import __version__, astrometry, cache, calibrate, combine, crop, disk, drizzle, flatsets, frames, localnorm, memory, nights, outliers, register, stars, starsize, trails, xisf
+from . import __version__, astrometry, cache, calibrate, combine, crop, disk, drizzle, flatsets, frames, localnorm, memory, nights, outliers, register, stars, starsize, stopping, trails, xisf
 from .names import COMMAND
 from .publishing import publish_all
 from .settings import FLATS_FOR, Settings
@@ -897,7 +897,8 @@ def run(*, lights, obj: str, flats, darks, bias, catalogue, out, settings: Setti
         print(f"{COMMAND}: warning: {warning}", file=sys.stderr, flush=True)
 
     with tempfile.TemporaryDirectory(dir=out, prefix=".stack-") as temporary, disk.told(out, needed), \
-            ProcessPoolExecutor(_WORKERS, mp_context=multiprocessing.get_context(_start_method())) as pool:
+            ProcessPoolExecutor(_WORKERS, mp_context=multiprocessing.get_context(_start_method()),
+                                initializer=stopping.leave_to_the_parent) as pool:
         temporary = Path(temporary)
         kept = cache.Cache(keep)
         bias_key = cache.fingerprint(bias_paths)
