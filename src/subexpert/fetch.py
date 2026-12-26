@@ -36,7 +36,7 @@ from .names import COMMAND, FETCH, PRODUCT
 from .publishing import publish
 
 # the address and checksum of the published list of bands: the catalogue's own release, apart from SubExpert's
-URL: str | None = "https://github.com/EtalonWorks-Support/Stacker/releases/download/star-catalog-v1/bands.json"
+URL: str | None = "https://github.com/EtalonWorks-Support/SubExpert/releases/download/star-catalog-v1/bands.json"
 SHA256: str | None = "82999c5c0456bb9adc6c4a576363e1b747bb6cdd7acfc5f79dc896a4bd62fb33"
 
 MIN_ALTITUDE = 20.0  # degrees above the horizon a field must reach for its band to be worth having

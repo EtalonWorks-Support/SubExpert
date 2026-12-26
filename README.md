@@ -48,17 +48,17 @@ The rejection defaults were set on broadband data. Real narrowband sets have not
 Python 3.11 or later. From a clone of this repository:
 
 ```bash
-git clone https://github.com/EtalonWorks-Support/Stacker
-cd Stacker
+git clone https://github.com/EtalonWorks-Support/SubExpert
+cd SubExpert
 pip install .
 ```
 
-or `uv tool install .`. Without cloning: `uv tool install git+https://github.com/EtalonWorks-Support/Stacker`. It needs NumPy, SciPy, Astropy, drizzle, and lz4 and zstandard for compressed XISF.
+or `uv tool install .`. Without cloning: `uv tool install git+https://github.com/EtalonWorks-Support/SubExpert`. It needs NumPy, SciPy, Astropy, drizzle, and lz4 and zstandard for compressed XISF.
 
 To update, run `git pull` in your clone, then `pip install .` or `uv tool install --reinstall .`, whichever you used. Without a clone:
 
 ```bash
-uv tool install --reinstall git+https://github.com/EtalonWorks-Support/Stacker
+uv tool install --reinstall git+https://github.com/EtalonWorks-Support/SubExpert
 ```
 
 An install made before XISF support was added needs to be updated this way to get lz4 and zstandard.
@@ -87,7 +87,7 @@ Thank you to Pleiades Astrophoto S.L. for creating the [XISF specification](http
 
 ## Feedback, bugs and feature requests
 
-[Open a GitHub issue](https://github.com/EtalonWorks-Support/Stacker/issues/new/choose): there is a short form for each.
+[Open a GitHub issue](https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose): there is a short form for each.
 
 ## Open source
 
