@@ -36,7 +36,7 @@ SubExpert reads every band the field reaches into, and names any that is missing
 
 ## Headers, and what stands in for them
 
-Capture programs do not all write the same headers. Where a frame lacks one of these and states it another way, SubExpert uses that, and says so in the run's output and in the report under `header_sources`. A header that is there is never replaced, except `EGAIN` by `--egain`, and the files are not changed.
+Capture programs do not all write the same headers. Where a frame lacks one of these and states it another way, SubExpert uses that, and says so in the run's output and in the report under `header_sources`. A header that is there is never replaced, except `EGAIN` by `--egain` and coordinates put into degrees (below), and the files are not changed.
 
 | Missing | Used instead |
 | :-- | :-- |
@@ -45,9 +45,15 @@ Capture programs do not all write the same headers. Where a frame lacks one of t
 | `ANGLE` (camera angle, lights) | nothing: the turn between frames is [found from the stars](frame-alignment.md) |
 | `EGAIN` (lights) | `--egain VALUE`, which also wins over the header |
 
+`RA` and `DEC` are in degrees. Written as `hours:minutes:seconds` and `degrees:minutes:seconds` (colons or spaces; the seconds may be left out), as some capture programs write them, they are converted. A plain number is taken as degrees. Where the card's comment states a unit, as in `[h]`, `(hours)` or `[deg]`, that unit is used for `RA`.
+
 `EGAIN` is electrons per ADU of the stored 16-bit counts. Nothing else is filled in: a frame without `RA`, `DEC`, `DATE-OBS`, `IMAGETYP` or `OBJECT` (lights) is refused or not picked up. A calibration master that does not record a camera setting the lights carry (gain, offset, binning, readout mode), as some other software writes them, is taken with a warning, and the report lists it under `calibration_match.unverified`; a master that states a different value is refused.
 
-Only the files directly in a folder are read, not those in folders inside it.
+Only the files directly in a folder are read, not those in folders inside it. Where no light matches `--object`, the message says what the light folders do hold: how many files of each `IMAGETYP`, and of which `OBJECT`.
+
+## FITS files that are read
+
+FITS files end in `.fit`, `.fits` or `.fts`, and may be compressed: gzip (`.gz`) or tile compression as `fpack` writes it (`.fz`, or inside a file of the usual name). Where the primary header holds no image, the first image extension that does is read, with its header. A compressed file beside the same file uncompressed is taken to be its copy and is passed over. The masters written do not depend on how the input was packed. A file that cannot be read ends the run with one line naming it (exit status 7). Tile compression of floating point pixels is usually lossy; raw frames are integers, which it keeps exactly.
 
 ## What a run writes
 

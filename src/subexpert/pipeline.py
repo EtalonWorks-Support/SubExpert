@@ -509,7 +509,7 @@ def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flat
             flats_for=(), egain=0.0) -> _Inputs:
     science = frames.scan(lights, imagetyp="LIGHT", obj=obj)
     if not science:
-        raise StackError(f"no lights of {obj!r}{frames.folders_only(lights)}")
+        raise StackError(f"no lights of {obj!r}{frames.what_is_there(lights)}{frames.folders_only(lights)}")
     if egain:  # the option wins over the header
         for frame in science:
             frame.header["EGAIN"] = egain
@@ -647,7 +647,7 @@ def _header_sources(science, calibration) -> dict:
     out: dict = {}
     for frame in (*science, *calibration):
         for key, source in frame.filled.items():
-            if key == "SCALE" and frame not in science:  # only the lights' scale is used
+            if key in ("SCALE", "RA", "DEC") and frame not in science:  # only the lights' are used
                 continue
             entry = out.setdefault(key, {"from": source, "frames": 0})
             entry["frames"] += 1

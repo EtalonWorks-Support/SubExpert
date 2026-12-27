@@ -31,7 +31,7 @@ _CAMERA = (("focus_position", "FOCPOS"), ("focus_temperature_c", "FOCTEMP"), ("t
 
 def _series(frame) -> tuple:
     """A frame's file name apart from what changes from one frame to the next, and its number (None without one)."""
-    stem = frame.path.stem
+    stem = frames.stem(frame.path)
     if frames.is_master(frame.header):
         return "master", "", None
     found = _NUMBER.search(stem)
