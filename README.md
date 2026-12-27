@@ -37,7 +37,7 @@ The rejection defaults were set on broadband data. Real narrowband sets have not
 - Monochrome cameras only: lights with a `BAYERPAT` header are refused.
 - Developed and tested on Linux. It has not been run on macOS or Windows.
 - Raw frames of unsigned 16-bit counts; floating point frames, such as processed masters, are refused.
-- Raw FITS or XISF frames with the headers the capture software wrote (`IMAGETYP`, `OBJECT`, `EXPOSURE`, `DATE-OBS`, `EGAIN`, and the pointing: `RA`, `DEC`, `SCALE`, `ANGLE`; `FILTER` where there is one). One exposure length per filter.
+- Raw FITS or XISF frames with the headers the capture software wrote (`IMAGETYP`, `OBJECT`, `EXPOSURE` or `EXPTIME`, `DATE-OBS`, `EGAIN` unless you give `--egain`, and the pointing: `RA`, `DEC`, and `SCALE` or `FOCALLEN` with `XPIXSZ`; `FILTER` where there is one). One exposure length per filter. [What stands in for a missing header](docs/usage.md#headers-and-what-stands-in-for-them).
 - Tested on one telescope and camera only. Plate solving has also been tested on simulated frames.
 - Plate solving needs 20 matched stars, takes the pointing and scale from the headers (there is no blind solving), and **failed three of the four pass marks set for it**. A wrong solution affects the sky coordinates only, not the pixels. See [plate solving](docs/plate-solving.md).
 - **The satellite trail check is not reliable yet.** On test data it reports "fail" for roughly a third to a half of the trails that are in fact gone. A "fail" means: look there.

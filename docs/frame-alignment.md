@@ -34,10 +34,12 @@ SubExpert first finds the filter that shows the most stars, judging by a few fra
 
 First, a rough position:
 
-- The camera angle in the two frames' `ANGLE` headers gives the rotation between them, so frames taken after a meridian flip match like any others. Both directions of rotation are tried.
+- The camera angle in the two frames' `ANGLE` headers gives the rotation between them, so frames taken after a meridian flip match like any others. Both directions of rotation are tried. Where a frame or the reference has no `ANGLE`, the turn is found instead from the shapes of triangles of the brightest stars.
 - The shift is found by voting: every pairing of the brightest stars suggests an offset, and the offset suggested most often wins. This copes with large dithers and with pointing that drifted between nights.
 
 Then the fit is refined in steps. In each step every reference star is paired with the nearest star in the frame, pairs that are too far apart are dropped, and the fit is calculated again from the rest. The allowed distance tightens from 12 pixels to 2. The first steps use an affine fit, and the later ones a projective fit when at least 20 stars match.
+
+A frame can be left out when it or the reference saturates about 100 more stars than the other, with or without `ANGLE`: the vote compares the brightest unsaturated stars of each (measured in simulation).
 
 ## 4. Affine and projective fits
 
@@ -75,7 +77,7 @@ Plate solving does **not** align the frames. It is used once, on the reference f
 - **Curved distortion is not corrected between frames.** A projective fit keeps straight lines straight. Optical distortion curves them. It largely cancels when two frames point almost the same way, but less so after a large dither, a change of framing between nights or a meridian flip. Stars near the corners can then be matched less well than stars near the centre. We measured this on five targets taken with one telescope and camera: the error that a curved correction could have removed widened stars by less than 0.1 % in every part of the frame, so none is applied. Another telescope, a wider field or a much larger change of framing may behave differently.
 - **The 1 pixel limit is an average** over the matched stars. It does not promise that every corner fits that well.
 - **The masters keep the reference frame's distortion.** Distortion terms in the header describe it; the pixels are not straightened.
-- Every light needs an `ANGLE` header, and all frames in a run must be the same size.
+- All frames in a run must be the same size.
 - SubExpert has been tested on one telescope and camera only.
 
 [All documentation](README.md)

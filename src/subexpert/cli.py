@@ -27,6 +27,7 @@ from .names import COMMAND, FETCH, HISTORY
 
 
 _NUMBERS = {
+    "egain": "electrons per ADU of the stored 16-bit counts, in place of the lights' EGAIN header (0: the header's)",
     "reject_sigma": "rejection threshold in standard deviations",
     "signal_term": "noise-model: tolerated change of bright signal, as a fraction of it",
     "protect_peak_sigma": "noise-model: stars this many sky sigma high are never clipped",
@@ -245,8 +246,13 @@ def _done(report: dict, out) -> dict:
                 for key in ("flat_warning", "dark_warning") if key in found]
     if report["astrometry"].get("warning"):
         warnings.append(f"astrometry: {report['astrometry']['warning']}")
-    if report["calibration_match"]["not_checked"]:
-        warnings.append(f"not checked, no header: {', '.join(report['calibration_match']['not_checked'])}")
+    for key, entry in report.get("header_sources", {}).items():
+        warnings.append(f"{key} from {entry['from']} ({entry['frames']} frames)")
+    unverified = report["calibration_match"].get("unverified", {})
+    if missing := [key for key in report["calibration_match"]["not_checked"] if key not in unverified]:
+        warnings.append(f"not checked, no header: {', '.join(missing)}")
+    warnings += [f"{key} not checked: the master {', '.join(files)} does not record it"
+                 for key, files in unverified.items()]
     used = report["inputs"]
     lights = {name: [frame["file"] for frame in found["frames"]] for name, found in filters.items()}
     written = [str(path) for found in filters.values() for stem in [Path(found["master"]).stem]
@@ -302,7 +308,8 @@ def _summary(report: dict, out) -> dict:
     return {**outliers, "status": "ok", "report": str(pipeline.report_path(out, report["object"])), "filters": filters,
             "astrometry": report["astrometry"], "excluded": report["excluded"],
             "star_size_ratio": report["star_size_ratio"],
-            **({key: report[key] for key in ("autocrop", "calibration_cache") if key in report})}
+            **({key: report[key] for key in ("autocrop", "calibration_cache", "header_sources") if key in report}),
+            **({"calibration_match": report["calibration_match"]} if "unverified" in report["calibration_match"] else {})}
 
 
 def _gaps(found: dict) -> str:

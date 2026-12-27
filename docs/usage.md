@@ -34,6 +34,21 @@ subexpert ... --catalogue stars/
 
 SubExpert reads every band the field reaches into, and names any that is missing, with the command that gets it (a dry run does this before any work). `subexpert-fetch` downloads from the [star catalogue release](https://github.com/EtalonWorks-Support/SubExpert/releases/tag/star-catalog-v1) (version 1.0, about 1 GB for the whole sky, 3,000 stars per square degree at most), or from another list of bands given with `--url` and `--sha256`. The catalogue has its own version, which the run report records; SubExpert reads catalogue format 1 and says so plainly of any other. It keeps a file only if its SHA-256 matches, overwrites nothing, leaves no part file behind, and skips what is already there. A run that fails part way keeps the bands already checked, so that running it again takes only the rest. It takes `--json`, and exits 0, 5 (no usable address, checksum or place), 7 (a download or a file), 1 (anything unforeseen) or 2 (a bad command line). It is the only part of the package that uses the network.
 
+## Headers, and what stands in for them
+
+Capture programs do not all write the same headers. Where a frame lacks one of these and states it another way, SubExpert uses that, and says so in the run's output and in the report under `header_sources`. A header that is there is never replaced, except `EGAIN` by `--egain`, and the files are not changed.
+
+| Missing | Used instead |
+| :-- | :-- |
+| `EXPOSURE` | `EXPTIME` |
+| `SCALE` (arcsec per pixel, lights) | 206.265 × `XPIXSZ` (µm, the binned pixel) / `FOCALLEN` (mm) |
+| `ANGLE` (camera angle, lights) | nothing: the turn between frames is [found from the stars](frame-alignment.md) |
+| `EGAIN` (lights) | `--egain VALUE`, which also wins over the header |
+
+`EGAIN` is electrons per ADU of the stored 16-bit counts. Nothing else is filled in: a frame without `RA`, `DEC`, `DATE-OBS`, `IMAGETYP` or `OBJECT` (lights) is refused or not picked up. A calibration master that does not record a camera setting the lights carry (gain, offset, binning, readout mode), as some other software writes them, is taken with a warning, and the report lists it under `calibration_match.unverified`; a master that states a different value is refused.
+
+Only the files directly in a folder are read, not those in folders inside it.
+
 ## What a run writes
 
 For each filter it writes the master (FITS, 0 to 1 scale, TAN WCS (with SIP distortion terms where the field is found curved), NaN where no frame covers), a `_variance.fits`, a `_coverage.fits` (frames surviving per pixel) and a `_mask.fits`, and one `_report.json` with each frame's weight and rejected fraction, the frames left out and why, and the astrometric residual. Nothing is overwritten.
@@ -44,7 +59,7 @@ It also writes `{object}_outliers.json` ([differences between frames](trails-and
 
 ## XISF
 
-Lights, flats, darks, bias and ready-made calibration masters may be `.xisf` files wherever FITS files may be; their FITS keywords are read as a FITS header's are. A calibration master made by other software has to carry the camera headers the lights carry, as one in FITS does. Only single-file (monolithic) XISF is read, and of it only the first image, compressed or not, which must be monochrome. An `.xisf` file beside a FITS file of the same name (apart from the extension), whether found in a folder or named on the command line with it, is taken to be its copy and is passed over.
+Lights, flats, darks, bias and ready-made calibration masters may be `.xisf` files wherever FITS files may be; their FITS keywords are read as a FITS header's are. A calibration master made by other software is checked on the camera headers it carries, as one in FITS is ([above](#headers-and-what-stands-in-for-them)). Only single-file (monolithic) XISF is read, and of it only the first image, compressed or not, which must be monochrome. An `.xisf` file beside a FITS file of the same name (apart from the extension), whether found in a folder or named on the command line with it, is taken to be its copy and is passed over.
 
 `--xisf`, on `subexpert` and `subexpert-masters`, also writes each master as XISF beside the FITS file, for further processing elsewhere. It does this for the master and its autocrop and drizzle images, and for calibration masters; the variance, coverage, mask and weight files stay FITS. The copy is linear, 32-bit float, unscaled, with the same keywords. Where no frame covers, it holds 0 in place of NaN. It states its range as 0 to 1; a few bright star cores of a master can be above 1, and they are written as they are. The copy of a master flat is scaled to lie within 0 to 1, and an XISF master flat given to a run is brought to a mean of 1.
 

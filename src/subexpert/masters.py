@@ -72,12 +72,12 @@ def _sets(bias, darks, flats, nightly: bool) -> dict:
     if bias:
         found = frames.scan(bias, imagetyp="BIAS")
         if not found:
-            raise pipeline.StackError("no bias frames")
+            raise pipeline.StackError(f"no bias frames{frames.folders_only(bias)}")
         out["master_bias.fits"] = ("bias", found)
     if darks:
         found = frames.scan(darks, imagetyp="DARK")
         if not found:
-            raise pipeline.StackError("no dark frames")
+            raise pipeline.StackError(f"no dark frames{frames.folders_only(darks)}")
         pipeline._exposures(found)
         for exposure in sorted({float(f.header["EXPOSURE"]) for f in found}):
             out[f"master_dark_{exposure:g}s.fits"] = ("dark", [f for f in found
@@ -85,7 +85,7 @@ def _sets(bias, darks, flats, nightly: bool) -> dict:
     if flats:
         found = frames.scan(flats, imagetyp="FLAT")
         if not found:
-            raise pipeline.StackError("no flat frames")
+            raise pipeline.StackError(f"no flat frames{frames.folders_only(flats)}")
         pipeline._exposures(found)
         for frame in found:
             night = nights.night(frame.header) if nightly else None
@@ -112,7 +112,7 @@ def build(*, bias=None, darks=None, flats=None, out, nightly_flats: bool = False
                 raise pipeline.StackError(f"{path} exists; nothing is overwritten")
     bias_frames = frames.scan(bias, imagetyp="BIAS") or frames.scan(bias, imagetyp="MASTER BIAS") if bias else []
     if flats and not bias_frames:
-        raise pipeline.StackError("flats need the bias: no bias frames or master bias")
+        raise pipeline.StackError(f"flats need the bias: no bias frames or master bias{frames.folders_only(bias)}")
     pipeline._check_writable(out)
     out.mkdir(parents=True, exist_ok=True)
     written = []
@@ -135,7 +135,11 @@ def build(*, bias=None, darks=None, flats=None, out, nightly_flats: bool = False
             if xisf_copies:
                 written[-1]["xisf"] = str(out / xisf.write_copy(temporary / name).name)
         publish_all((temporary / Path(path).name, Path(path)) for m in written for path in _files(m))
-    return {"masters": written}
+    taken = sum("EXPOSURE" in f.filled for kind, members in sets.values() if kind != "bias" for f in members)
+    if taken:
+        print(f"{MASTERS}: EXPOSURE from EXPTIME ({taken} frames)", file=sys.stderr, flush=True)
+    return {"masters": written,
+            **({"header_sources": {"EXPOSURE": {"from": "EXPTIME", "frames": taken}}} if taken else {})}
 
 
 def _files(master: dict) -> list:
@@ -195,6 +199,8 @@ def _run(args) -> int:
                                for kind, source in (("bias", [args.bias] if args.bias else []),
                                                     ("dark", [args.darks] if args.darks else []),
                                                     ("flat", args.flats or []))},
+                       warnings=[f"{k} from {e['from']} ({e['frames']} frames)"
+                                 for k, e in result.get("header_sources", {}).items()],
                        masters=result["masters"], outputs=[path for m in result["masters"] for path in _files(m)])
     if args.json:
         print(json.dumps({"status": "ok", **result}))

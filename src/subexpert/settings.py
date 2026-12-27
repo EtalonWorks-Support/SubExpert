@@ -56,6 +56,7 @@ class Settings:
     flag_outliers: bool = True   # list what differs from the other frames
     flag_sigma: float = 5.0      # how far above the noise a detection stands to be listed
     min_trail_length: float = 90.0  # arcsec from which a trail is a satellite's; 0: every trail found is
+    egain: float = 0.0           # electrons per ADU of the stored 16-bit counts; 0: each light's EGAIN header
     keep_flagged: bool = False   # leave every listed item in; by default those away from stars are removed
     keep_outliers: tuple = ()    # identifiers of listed items that rejection leaves in the stack
     remove_outliers: tuple = ()  # identifiers of listed items left out of the combine
@@ -64,7 +65,7 @@ class Settings:
 NAMES = tuple(f.name for f in fields(Settings))
 MAY_BE_ZERO = ("signal_term", "protect_peak_sigma", "protect_radius_fwhm", "temperature_tolerance", "sharpness",
                "min_weight", "max_fwhm", "max_eccentricity",
-               "drizzle_pixfrac", "min_trail_length")
+               "drizzle_pixfrac", "min_trail_length", "egain")
 AT_MOST = {"sharpness": 1, "min_weight": 1, "max_eccentricity": 1, "drizzle_pixfrac": 1}
 
 

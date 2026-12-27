@@ -18,12 +18,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from subexpert import patterns
 from subexpert.stars import sky_level
 
 _VOTE_STARS = 100
 _VOTE_BIN = 8.0
 _MIN_MATCHED = 10
 _MAX_RMS = 1.0
+# the search for the camera's turn where no angle is given: stars whose triangles are compared, how far the two frames'
+# scales may differ, and how many turns are tried
+_PATTERN_STARS, _PATTERN_REFERENCE, _PATTERN_SCALE, _PATTERN_TURNS = 30, 50, 0.02, 3
 CLAMPING = 0.3
 CLAMP_FLOOR = 1.0  # in sky noises: negative lobes that carry less than this are noise, not ringing
 _STRIP_ROWS = 256
@@ -89,17 +93,36 @@ def _nearest(px, py, fx, fy):
     return index, distance[np.arange(len(px)), index]
 
 
-def match(reference, frame, *, angle_hint: float) -> Transform:
+def _pattern_angles(rx, ry, fx, fy) -> list:
+    """The camera turns, in degrees, that the shapes of star triangles allow between the two frames."""
+    found = patterns.candidates(np.stack([rx, ry], 1), np.stack([fx, fy], 1), scale_tolerance=_PATTERN_SCALE,
+                                detected_stars=_PATTERN_STARS, catalogue_stars=_PATTERN_REFERENCE)
+    turns = [float(np.degrees(np.arctan2(t[1, 0] - t[0, 1], t[0, 0] + t[1, 1]))) for t in found
+             if np.linalg.det(t[:, :2]) > 0]  # two frames of one camera are never mirrored
+    return turns[:_PATTERN_TURNS]
+
+
+def match(reference, frame, *, angle_hint: float | None, saturated=(((), ()), ((), ()))) -> Transform:
     """The transform taking reference star positions to frame positions.
 
     ``reference`` and ``frame`` are ``(x, y)`` arrays, brightest first. ``angle_hint`` is the difference of the two
-    frames' camera angles in degrees; both of its signs are tried, and the offset is found by voting."""
+    frames' camera angles in degrees; both of its signs are tried, and the offset is found by voting. With None (a frame
+    states no angle) the turns to try are found from the shapes of star triangles, among which the ``saturated`` stars of
+    each take part: ``((x, y), (x, y))`` of the reference and the frame."""
     rx, ry = (np.asarray(v, float) for v in reference)
     fx, fy = (np.asarray(v, float) for v in frame)
     if min(len(rx), len(fx)) < _MIN_MATCHED:
         raise RegistrationError(f"too few stars ({len(rx)} in the reference, {len(fx)} in the frame)")
     best = None
-    for angle in {angle_hint, -angle_hint}:
+    if angle_hint is None:  # saturated stars are the brightest there are: leaving them out of one frame's list only
+        (sx, sy), (tx, ty) = saturated  # would compare different stars
+        angles = _pattern_angles(*(np.concatenate([np.asarray(a, float), b]) for a, b in
+                                   ((sx, rx), (sy, ry), (tx, fx), (ty, fy))))
+    else:
+        angles = {angle_hint, -angle_hint}
+    if angle_hint is None and not angles:
+        raise RegistrationError("no turn of the camera makes the stars line up")
+    for angle in angles:
         c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
         px, py = c * rx - s * ry, s * rx + c * ry
         votes, dx, dy = _vote(px[:_VOTE_STARS], py[:_VOTE_STARS], fx[:_VOTE_STARS], fy[:_VOTE_STARS])

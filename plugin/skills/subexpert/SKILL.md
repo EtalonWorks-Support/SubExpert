@@ -47,12 +47,15 @@ An install made before XISF support was added needs this to get lz4 and zstandar
   ```bash
   for f in FOLDER/*.fit*; do
     printf '%s: ' "$f"
-    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
+    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|EXPTIME|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
     echo
   done
   ```
 
-  Lights also need `RA`, `DEC`, `SCALE` (arcsec per pixel), `ANGLE`, `EGAIN` and `DATE-OBS`.
+  Lights also need `RA`, `DEC`, `SCALE` (arcsec per pixel; else `FOCALLEN` and `XPIXSZ`), `EGAIN` and `DATE-OBS`;
+  `ANGLE` is used where there is one. `EXPTIME` stands in for `EXPOSURE`. The run says what it took from where: pass that
+  on. Lights with no `EGAIN` need `--egain` (electrons per ADU of the stored 16-bit counts): ask the user for the value,
+  or say which value you propose and why, and do not use it without their agreement.
 - `IMAGETYP` must read `LIGHT`, `FLAT`, `DARK` or `BIAS` (any case), or `MASTER FLAT` and so on for a master. A folder is
   searched itself, not its subfolders: name every folder that holds frames.
 - One run stacks one `OBJECT`. Run again for each target.
@@ -168,7 +171,7 @@ made, make a table of the field instead.
 
 **A table of one field**, from the 2MASS catalogue at IRSA. This sends the target's coordinates to IRSA: tell the user.
 Take `RA` and `DEC` (degrees) from a light's header, and a radius in arcsec of 0.75 times the frame's diagonal in pixels
-(from `NAXIS1`, `NAXIS2`) times `SCALE`, at most 3600 (IRSA's limit: for a field wider than that allows, say that the sky coordinates may be less
+(from `NAXIS1`, `NAXIS2`) times `SCALE` (without one, 206.265 * `XPIXSZ` / `FOCALLEN`), at most 3600 (IRSA's limit: for a field wider than that allows, say that the sky coordinates may be less
 precise towards the edges). In `objstr` the `+` between the two numbers is a space; a southern declination
 keeps its minus sign, as in `objstr=83.82+-5.39`:
 

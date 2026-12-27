@@ -46,7 +46,10 @@ _WARN_FACTOR = (0.5, 2.0)
 _WARN_APART, _MOST_APART = 5.0, 10.0  # C
 _MIN_FRAMES = 3
 _WORKERS = 4
-_LIGHT_NUMBERS = ("RA", "DEC", "SCALE", "ANGLE", "EGAIN", "EXPOSURE")   # headers every light must carry
+_LIGHT_NUMBERS = ("RA", "DEC", "SCALE", "EGAIN", "EXPOSURE")   # headers every light must carry; ANGLE is optional
+# what to say when one of them is missing and nothing stands in for it
+_SUPPLY = {"SCALE": ", and no FOCALLEN and XPIXSZ to work it out from",
+           "EGAIN": ": give --egain, the electrons per ADU of the stored 16-bit counts"}
 _MATCH_PX = 2.0
 _SCALE_STARS = 200
 MASK_KEYS = ((combine.SATURATED_BIT, "MASKSAT", "bit: saturated in a frame"),
@@ -295,13 +298,16 @@ def _richest(found, order, temporary: Path, pool) -> str:
     return max(best, key=best.get)
 
 
-def _angle_difference(reference, header) -> float:
+def _angle_difference(reference, header) -> float | None:
+    if "ANGLE" not in reference or "ANGLE" not in header:
+        return None
     return float(reference["ANGLE"]) - float(header["ANGLE"])
 
 
 def _register(frame: _Frame, reference: _Frame) -> register.Transform:
     return register.match((reference.stars.x, reference.stars.y), (frame.stars.x, frame.stars.y),
-                          angle_hint=_angle_difference(reference.raw.header, frame.raw.header))
+                          angle_hint=_angle_difference(reference.raw.header, frame.raw.header),
+                          saturated=tuple((f.stars.saturated_x, f.stars.saturated_y) for f in (reference, frame)))
 
 
 def _by_reference_star(frame: _Frame, transform, reference: _Frame, measure: str) -> np.ndarray:
@@ -343,13 +349,15 @@ class _Inputs:
     set_of: dict          # flat path -> the set it belongs to
     calibration_dates: dict = field(default_factory=dict)
     temperature_left_out: dict | None = None
+    header_sources: dict = field(default_factory=dict)   # header -> where the values the files lack came from
+    unverified: dict = field(default_factory=dict)       # camera header -> the masters that do not record it
 
 
 def _need(found, *keys) -> None:
     for frame in found:
         for key in keys:
             if key not in frame.header:
-                raise HeaderError(f"{frame.path}: no {key} header")
+                raise HeaderError(f"{frame.path}: no {key} header{_SUPPLY.get(key, '')}")
 
 
 def _exposures(found) -> None:
@@ -387,10 +395,17 @@ def _value(header, key):
 
 
 def _check_camera(science, darks, bias):
-    """Refuse frames taken with different camera settings; return the headers checked and those no frame carries."""
-    checked, not_checked = [], []
+    """Refuse frames taken with different camera settings; return the headers checked, those not checked, and for
+    each the calibration masters that do not record it (their raw frames' settings cannot be told)."""
+    checked, not_checked, unverified = [], [], {}
     for key in _CAMERA_KEYS:
-        groups = {name: {_value(f.header, key) for f in found}
+        silent = []
+        if any(key in f.header for f in science):
+            silent = [f for f in (*darks, *bias) if frames.is_master(f.header) and key not in f.header]
+        if silent:
+            unverified[key] = [f.path.name for f in silent]
+        skip = {f.path for f in silent}
+        groups = {name: {_value(f.header, key) for f in found if f.path not in skip}
                   for name, found in (("lights", science), ("darks", darks), ("bias", bias))}
         if set.union(*groups.values()) == {None}:
             not_checked.append(key)
@@ -398,8 +413,8 @@ def _check_camera(science, darks, bias):
         if len(set.union(*groups.values())) != 1:
             shown = "; ".join(f"{name} {sorted(map(str, values))}" for name, values in groups.items())
             raise StackError(f"{key} differs: {shown}")
-        checked.append(key)
-    return checked, not_checked
+        (not_checked if silent else checked).append(key)
+    return checked, not_checked, unverified
 
 
 def _check_temperature(science, darks, bias, tolerance):
@@ -451,7 +466,8 @@ def _scaled_darks(science, offered: dict, tolerance):
     settings_of = {key: {_value(f.header, key) for f in science} for key in _CAMERA_KEYS}
     usable = {e: matching for e, members in offered.items()
               if (matching := [f for f in members
-                               if all(_value(f.header, key) in values for key, values in settings_of.items())])}
+                               if all(_value(f.header, key) in values or (frames.is_master(f.header) and key not in f.header)
+                                      for key, values in settings_of.items())])}
     temperature = {}
     for exposure, members in (usable or offered).items():
         found = [_temperature(f) for f in members if _temperature(f) is not None]
@@ -490,10 +506,14 @@ def _raw_or_master(raw: list, built: list, what: str) -> list:
 
 
 def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flats=False, scale_darks=False,
-            flats_for=()) -> _Inputs:
+            flats_for=(), egain=0.0) -> _Inputs:
     science = frames.scan(lights, imagetyp="LIGHT", obj=obj)
     if not science:
-        raise StackError(f"no lights of {obj!r}")
+        raise StackError(f"no lights of {obj!r}{frames.folders_only(lights)}")
+    if egain:  # the option wins over the header
+        for frame in science:
+            frame.header["EGAIN"] = egain
+            frame.filled["EGAIN"] = "--egain"
     _exposures(science)
     all_lights = science
     wanted = {float(f.header["EXPOSURE"]) for f in science}
@@ -512,7 +532,7 @@ def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flat
     missing = sorted(wanted - set(offered))
     if not offered or (missing and not scale_darks):
         advice = " (--scale-darks takes them from darks of another exposure)" if offered else ""
-        raise StackError(f"no darks of {', '.join(f'{e:g} s' for e in missing)}{advice}")
+        raise StackError(f"no darks of {', '.join(f'{e:g} s' for e in missing)}{advice}{frames.folders_only(darks)}")
     if scale_darks:
         science, dark_of, scaled, dark_temperature, excluded, used_darks = _scaled_darks(science, offered,
                                                                                          temperature_tolerance)
@@ -520,13 +540,14 @@ def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flat
     else:
         groups = {e: darks_of(e, offered[e]) for e in sorted(wanted)}
     dark_frames = [f for members in groups.values() for f in members]
+    bias_folders = bias
     bias_frames = _raw_or_master(frames.scan(bias, imagetyp="BIAS"), frames.scan(bias, imagetyp="MASTER BIAS"), "bias")
     colour = next((f for f in science if "BAYERPAT" in f.header), None)
     if colour:
         raise StackError(f"{colour.path} is from a colour camera (BAYERPAT); only monochrome frames are stacked")
     if scale_darks and scaled and not bias_frames:
-        raise StackError("--scale-darks needs the bias: give --bias")
-    checked, not_checked = _check_camera(science, dark_frames, bias_frames)
+        raise StackError(f"--scale-darks needs the bias: give --bias{frames.folders_only(bias_folders)}")
+    checked, not_checked, unverified = _check_camera(science, dark_frames, bias_frames)
     warm = None
     all_filters = sorted({f.filter_name for f in science})
     every_temperature = all("CCD-TEMP" in f.header for f in science)
@@ -570,12 +591,12 @@ def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flat
         if any(f.filter_name == name for f in built_flats) and any(f.filter_name == name for f in flat_frames):
             raise StackError(f"both raw {name} flats and a master of them: give one or the other")
     if not bias_frames and any(f.filter_name in by_filter for f in flat_frames):
-        raise StackError("no bias frames: raw flats need them, or a master bias")
+        raise StackError(f"no bias frames: raw flats need them, or a master bias{frames.folders_only(bias)}")
     flat_frames = [*flat_frames, *built_flats]
     flats_of_filter = {name: [f for f in flat_frames if f.filter_name == name] for name in by_filter}
     missing = [name for name, found in flats_of_filter.items() if not found]
     if missing:
-        raise StackError(f"no flats for {', '.join(missing)}; {_sets_found(flat_frames)}")
+        raise StackError(f"no flats for {', '.join(missing)}; {_sets_found(flat_frames)}{frames.folders_only(flats)}")
     used = [*science, *dark_frames, *bias_frames, *(f for f in flat_frames if f.filter_name in by_filter)]
     _check_size(used)
     for frame in used:
@@ -617,7 +638,45 @@ def _inputs(lights, obj, flats, darks, bias, temperature_tolerance, nightly_flat
     return _Inputs(by_filter, flats_by_filter, flat_of, darks_by_exposure, [f.path for f in bias_frames],
                    dark_of, scaled, dark_temperature, temperature_tolerance, excluded or [], flat_warnings, checked,
                    not_checked, all_lights, flat_frames, set_of,
-                   _calibration_dates(science, dark_frames, bias_frames, flats_by_filter, flat_frames), warm)
+                   _calibration_dates(science, dark_frames, bias_frames, flats_by_filter, flat_frames), warm,
+                   _header_sources(science, [*dark_frames, *bias_frames, *flat_frames]), unverified)
+
+
+def _header_sources(science, calibration) -> dict:
+    """Each header the frames used lack and where its value came from, with how many frames that is."""
+    out: dict = {}
+    for frame in (*science, *calibration):
+        for key, source in frame.filled.items():
+            if key == "SCALE" and frame not in science:  # only the lights' scale is used
+                continue
+            entry = out.setdefault(key, {"from": source, "frames": 0})
+            entry["frames"] += 1
+    for key in ("SCALE", "EGAIN"):
+        if key in out:
+            values = sorted({round(float(f.header[key]), 5) for f in science if key in f.filled})
+            out[key]["value"] = values[0] if len(values) == 1 else values
+    if without := sum("ANGLE" not in f.header for f in science):
+        out["ANGLE"] = {"from": "the stars", "frames": without}
+    return out
+
+
+def _camera_and_sources(found: _Inputs) -> dict:
+    """What the report and the dry run say of the camera settings checked and of values the files lack."""
+    return {"calibration_match": {"checked": found.checked, "not_checked": found.not_checked,
+                                  **({"unverified": found.unverified} if found.unverified else {})},
+            **({"header_sources": found.header_sources} if found.header_sources else {})}
+
+
+def _say_sources(found: _Inputs) -> None:
+    for key, entry in found.header_sources.items():
+        if key == "ANGLE":
+            print(f"no ANGLE header ({entry['frames']} lights): the camera's turn is found from the stars", flush=True)
+            continue
+        value = f": {entry['value']}" if "value" in entry else ""
+        print(f"{key} from {entry['from']} ({entry['frames']} frames){value}", flush=True)
+    for key, files in found.unverified.items():
+        print(f"{COMMAND}: warning: {key} is not checked: the master {', '.join(files)} does not record it",
+              file=sys.stderr, flush=True)
 
 
 def _sets_found(flats) -> str:
@@ -717,7 +776,8 @@ def _prepare(lights, obj, flats, darks, bias, catalogue, out, settings, keep, xi
     for folder in (out, *([Path(keep)] if keep is not None else [])):
         _check_writable(folder)
     found = _inputs(lights, obj, flats, darks, bias, settings.temperature_tolerance, settings.nightly_flats,
-                    settings.scale_darks, settings.flats_for)
+                    settings.scale_darks, settings.flats_for, settings.egain)
+    _say_sources(found)
     for name, warning in found.flat_warnings.items():
         print(f"{COMMAND}: warning: {name}: {warning}", file=sys.stderr, flush=True)
     by_filter = found.lights
@@ -732,7 +792,7 @@ def _prepare(lights, obj, flats, darks, bias, catalogue, out, settings, keep, xi
             _minutes(frame.header)
         except ValueError:
             raise HeaderError(f"{frame.path}: DATE-OBS {frame.header['DATE-OBS']!r} is not a FITS date and time") from None
-        for key in _LIGHT_NUMBERS:
+        for key in (*_LIGHT_NUMBERS, *(["ANGLE"] if "ANGLE" in frame.header else [])):
             _number(frame, key)
     unknown = sorted({pair.rpartition("=")[0] for pair in settings.filter_sharpness} - set(by_filter))
     if unknown:
@@ -872,7 +932,7 @@ def plan(*, lights, obj: str, flats, darks, bias, catalogue, out, settings: Sett
             **({"temperature_left_out": found.temperature_left_out} if found.temperature_left_out else {}),
             "bias": len(found.bias),
             "excluded": found.excluded,
-            "calibration_match": {"checked": found.checked, "not_checked": found.not_checked},
+            **_camera_and_sources(found),
             "outputs": [str(p) for p in (*prepared.targets, prepared.report_file)],
             "temporary_disk_bytes": needed,
             "free_disk_bytes": free,
@@ -960,7 +1020,7 @@ def run(*, lights, obj: str, flats, darks, bias, catalogue, out, settings: Setti
                            "median_residual_arcsec": solution.median_residual_arcsec,
                            "warning": solution.warning},
             "excluded": excluded,
-            "calibration_match": {"checked": found.checked, "not_checked": found.not_checked},
+            **_camera_and_sources(found),
             "calibration_dates": found.calibration_dates,
             **({"temperature_left_out": found.temperature_left_out} if found.temperature_left_out else {}),
             "filters": {},

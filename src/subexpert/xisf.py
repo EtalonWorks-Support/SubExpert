@@ -54,6 +54,7 @@ _STRUCTURAL = re.compile(r"SIMPLE|BITPIX|NAXIS\d*|EXTEND|BZERO|BSCALE|BLANK|PCOU
                          r"CONTINUE|HIERARCH|XTENSION|TFIELDS|GROUPS")
 _IMAGE_TYPES = ("Bias", "Dark", "Flat", "Light", "MasterBias", "MasterDark", "MasterFlat", "MasterLight")
 # XISF property -> FITS keyword, used where a file states the fact only as a property
+FROM_EXPTIME = "from EXPTIME"   # the comment of an EXPOSURE this reader took from EXPTIME
 _PROPERTIES = (("Instrument:FrameExposureTime", "EXPOSURE", float), ("Instrument:ExposureTime", "EXPOSURE", float),
                ("Instrument:Filter:Name", "FILTER", str), ("Observation:Object:Name", "OBJECT", str),
                ("Observation:Time:Start", "DATE-OBS", str), ("Instrument:Sensor:Temperature", "CCD-TEMP", float),
@@ -292,7 +293,7 @@ def _fits_header(image, dtype, width, height, channels, path) -> fits.Header:
         if "IMAGETYP" not in header and image.get("imageType") in _IMAGE_TYPES:
             header["IMAGETYP"] = re.sub(r"(?<=.)(?=[A-Z])", " ", image.get("imageType"))
         if "EXPOSURE" not in header and "EXPTIME" in header:
-            header["EXPOSURE"] = header["EXPTIME"]
+            header["EXPOSURE"] = (header["EXPTIME"], FROM_EXPTIME)
         for identifier, keyword, kind in _PROPERTIES:
             if keyword not in header and identifier in properties:
                 try:

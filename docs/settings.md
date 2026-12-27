@@ -6,6 +6,7 @@ The tuning inputs have a flag each and can be kept in a JSON file given with `--
 
 | Setting (config key) | Flag | Default | What it does |
 | :-- | :-- | :-- | :-- |
+| `egain` | `--egain` | 0 | electrons per ADU of the stored 16-bit counts, in place of the lights' `EGAIN` header; 0: the header's |
 | `mask_trails` | `--mask-trails` | false | leave the satellite trails found in each frame out of the combine |
 | `local_normalization` | `--local-normalization` | off | `off`, `plane` or `quadratic`: level each frame's sky to the cleanest night's (below) |
 | `reference_filter` | `--reference-filter` | auto | filter whose sharpest frame everything registers to |

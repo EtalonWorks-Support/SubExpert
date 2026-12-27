@@ -14,7 +14,7 @@
 
 """Raw frames as capture software writes them: 16-bit FITS or XISF, selected by the ``IMAGETYP``, ``OBJECT`` and ``FILTER`` headers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +35,7 @@ class PixelError(ValueError):
 class RawFrame:
     path: Path
     header: fits.Header
+    filled: dict = field(default_factory=dict)   # header -> where its value came from, where the file has none
 
     @property
     def filter_name(self) -> str:
@@ -47,6 +48,30 @@ def is_xisf(path) -> bool:
 
 def read_header(path) -> fits.Header:
     return xisf.read_header(path) if is_xisf(path) else fits.getheader(path)
+
+
+def _positive(header, key) -> float | None:
+    try:
+        value = float(header[key])
+    except (KeyError, ValueError, TypeError):
+        return None
+    return value if np.isfinite(value) and value > 0 else None
+
+
+def _fill(header) -> dict:
+    """Put into ``header`` what it lacks and another of its cards states, as some capture programs write it; returns
+    where each value came from. A card that is there is never replaced."""
+    filled = {}
+    if "EXPOSURE" not in header and "EXPTIME" in header:
+        header["EXPOSURE"] = header["EXPTIME"]
+        filled["EXPOSURE"] = "EXPTIME"
+    elif "EXPOSURE" in header and header.comments["EXPOSURE"] == xisf.FROM_EXPTIME:  # the XISF reader did it
+        filled["EXPOSURE"] = "EXPTIME"
+    focal, pixel = _positive(header, "FOCALLEN"), _positive(header, "XPIXSZ")
+    if "SCALE" not in header and focal and pixel:  # XPIXSZ (um) is of the binned pixel; FOCALLEN is in mm
+        header["SCALE"] = 206.265 * pixel / focal
+        filled["SCALE"] = "FOCALLEN and XPIXSZ"
+    return filled
 
 
 def read_pixels(path) -> np.ndarray:
@@ -88,8 +113,21 @@ def scan(sources, *, imagetyp: str, obj: str | None = None) -> list[RawFrame]:
             continue
         if obj is not None and str(header.get("OBJECT", "")).strip() != obj:
             continue
-        found.append(RawFrame(path, header))
+        found.append(RawFrame(path, header, _fill(header)))
     return found
+
+
+def folders_only(sources) -> str:
+    """For a message about frames that were not found: each of ``sources`` that holds folders and no frame, since only
+    the files directly in a folder are read. Empty where there is none."""
+    said = []
+    for source in map(Path, sources):
+        if source.is_dir() and not _listed(source):
+            inside = sorted(p.name for p in source.iterdir() if p.is_dir() and not p.name.startswith("."))
+            if inside:
+                shown = ", ".join(inside[:3]) + (", ..." if len(inside) > 3 else "")
+                said.append(f"{source} holds no frames, only folders ({shown}): give the folders that hold them")
+    return "".join(f"; {s}" for s in said)
 
 
 def _type(header) -> str:
