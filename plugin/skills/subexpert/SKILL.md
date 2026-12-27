@@ -47,7 +47,7 @@ An install made before XISF support was added needs this to get lz4 and zstandar
   ```bash
   for f in FOLDER/*.fit*; do
     printf '%s: ' "$f"
-    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|EXPTIME|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
+    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|EXPTIME|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS|RA|DEC|SCALE|FOCALLEN|XPIXSZ|EGAIN|ANGLE) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
     echo
   done
   ```
