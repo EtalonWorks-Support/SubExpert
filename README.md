@@ -27,6 +27,7 @@ The rejection defaults were set on broadband data. Real narrowband sets have not
 - Flux and sky matching, a choice of rejection (`noise-model`, `winsorized`, `none`), weighted combination.
 - A WCS fitted to a local star table: 2MASS, UCAC4 or Gaia DR3. The header's pointing and pixel scale need only be roughly right; a solution the stars do not firmly support is refused.
 - Darks and bias checked against the lights: gain, offset, binning, readout mode and sensor temperature.
+- When asked, a [synthetic luminance](docs/after-stacking.md#synthetic-luminance) from the broadband masters (`subexpert-luminance`), weighted by each filter's measured signal and noise.
 - For each filter a master, a variance map, a coverage map and a pixel mask (FITS), and one JSON report with the inputs, the settings, each frame's weight and rejected fraction, and the frames left out and why.
 - Settings from flags or a JSON file (`--config`); each run states every setting beside its default.
 - Stacking makes no network call; nothing is overwritten; a run that fails leaves no image or report files (its history entry, and masters kept with `--cache`, stay).

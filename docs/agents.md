@@ -21,7 +21,7 @@ With `--json` a success is `{"status": "ok", ...}`: for each filter the master's
 | 6 | `header` | a FITS header that is needed is missing |
 | 7 | `io` | a file or folder cannot be read or written, or is not a FITS or XISF file |
 
-Stopping `subexpert`, `subexpert-masters`, `subexpert-fetch`, `subexpert-region`, `subexpert-match` or `subexpert-stretch` with Ctrl-C while it works removes its temporary files and exits with status 130; it prints no JSON. It may take a few seconds, while frames already being worked on finish. SIGTERM (143) and, outside Windows, a closed terminal (129) do the same.
+Stopping `subexpert`, `subexpert-masters`, `subexpert-fetch`, `subexpert-region`, `subexpert-match`, `subexpert-luminance` or `subexpert-stretch` with Ctrl-C while it works removes its temporary files and exits with status 130; it prints no JSON. It may take a few seconds, while frames already being worked on finish. SIGTERM (143) and, outside Windows, a closed terminal (129) do the same.
 
 A dry run writes nothing, not even the output folder, and does not look at pixels, so it cannot say whether frames will register or the field will plate-solve.
 

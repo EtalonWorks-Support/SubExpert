@@ -18,6 +18,26 @@ Blurring cannot take wings away. If a sharper filter has wider wings than the ta
 
 For each filter it writes `{master}_matched.fits`, `_matched_variance.fits`, `_matched_mask.fits` (the last two where the master has its own variance and mask; it says where not) and `_matched_kernels.fits`, and one `{object}_match_report.json` with each filter's star width and ellipticity before and after. The variance is carried through the kernels, for each pixel on its own; because neighbouring pixels are now correlated, a sum over many pixels has more noise than those variances add up to, by up to `noise_area_factor` in the report. No coverage map is written: a count of frames does not describe a blurred pixel. In the mask, bits 1, 2 and 4 spread with the blur and bit 16 marks pixels whose kernel reached where there is no data. It needs at least five bright, unsaturated stars standing alone. `--describe` prints the interface, and `--json` the report.
 
+## Synthetic luminance
+
+`subexpert-luminance` combines the broadband filters of one run into one extra image, so that the light of all of them counts. Its signal to noise is usually higher than the luminance filter's alone. Nothing runs it unless you do, and it changes no master.
+
+```bash
+subexpert-luminance --report masters/M_74_report.json --out synthlum/
+```
+
+It takes the filters of the report that are broadband (luminance, clear, red, green, blue, V, r', g', i', and their one-letter names) and lists those it leaves out; narrowband goes in only when you name it with `--filters`, which takes any two or more. It works without a luminance filter. All masters must come from one run, which puts them on one pixel grid, and matched files are refused.
+
+**The weights need no filter curves.** Each filter is weighted by `s / sigma^2`: `s` is a star's flux through it over its flux through the reference filter (luminance, or else the filter with the most signal to noise), measured on stars all the filters share, and `sigma` is its sky noise, from differences of neighbouring sky pixels, which a galaxy or nebula does not inflate. A noisy or faint filter gets a small weight. These weights are the best for a star of the field's typical colour. An object of another colour, or one that shines mostly in emission lines, gets less than its own best, and could in principle get less than from one filter alone.
+
+**Star size.** Filters often have stars of different widths, and the combined star is their weighted mix. `--sharpness` (0 to 1, default 0) means what it does between frames: each filter's weight is also multiplied by `(best width / width)^(2 x sharpness)`. It trades a little signal to noise for narrower stars. On two targets 0.5 narrowed them by about 1% for up to 4% less signal to noise, and 1 by 1 to 2.5% for up to 6% less, so the default is 0.
+
+**What it gained** on the two targets measured (L, R, G and B), against luminance alone: sky noise per pixel about 1.3 times lower, and a star's signal to noise 1.29 and 1.14 times higher in an aperture 1.2 star widths in radius. The gain shrinks over larger areas, where faint stars and sky structure that every filter sees set the noise. Measure it on your own data rather than assuming a figure.
+
+**What it is not.** A higher signal to noise does not make it a better image for measuring shapes: the filters' point spread functions are mixed, in proportions that depend a little on each object's colour. On the two targets the bluest and the reddest stars differed in width by under 2%.
+
+It writes `{object}_SynthLum.fits` with `_variance`, `_coverage` and `_mask` beside it, and `{object}_synthlum_report.json`. A pixel value is on the reference filter's scale and sky level, so a star of typical colour reads as it does there. The header lists the filters (`SLFILTn`), their weights (`SLWGTn`), flux ratios (`SLSCLn`), sky noise (`SLSIGn`) and star widths (`SLFWHMn`), the reference (`SLREF`) and the sharpness factor (`SLSHARP`). `TOTALEXP` sums every filter's exposure; `DATE-OBS` is the reference filter's, and there is no `EXPOSURE`. `EGAIN` times 65535 times `NCOMBINE` is the image's gain. A pixel that some filter does not cover, or covers with one frame only, is made from the others and marked with mask bit 32; its noise is higher, as the variance map says. A pixel saturated in any filter is marked with bit 1. `--describe` prints the interface, and `--json` the report. `predicted_snr_gain` there is computed from the sky noise, not measured on stars, and leaves out star widths and the correlation between neighbouring pixels.
+
 ## Looking at a piece of an image
 
 Agents cannot read FITS. `subexpert-region` hands a square of a frame or master back as a PNG picture, with statistics:

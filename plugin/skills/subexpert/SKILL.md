@@ -88,6 +88,19 @@ another value to be better.
 
 For pleasing pictures, pass `--sharpness 0.5 --autocrop`, and `--match-star-sizes` when there is more than one filter (matching then sets each filter's sharpness in place of the 0.5).
 
+Synthetic luminance: one extra image from all the broadband masters of a run, for a higher signal to noise. Make it
+when the user asks for it or for the deepest single image; the masters are not changed:
+
+```bash
+subexpert-luminance --report masters/M_74_report.json --out synthlum
+```
+
+Weights come from each filter's measured star flux and sky noise, best for a star of typical colour; narrowband is left
+out unless named with `--filters`. `--sharpness` means what it does between frames; leave it at 0, as it gained little.
+On two targets a star's signal to noise rose 1.1 to 1.3 times over luminance alone, so report what was measured, not a
+promise. Do not call it a better image for measuring shapes: it mixes the filters' point spread functions. Say which
+filters went in and were left out, and their weights.
+
 Colour matching, for pictures only. It blurs, so its files are not for measurement; leave luminance out to keep it
 sharp:
 
