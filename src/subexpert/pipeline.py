@@ -46,6 +46,8 @@ _WARN_FACTOR = (0.5, 2.0)
 _WARN_APART, _MOST_APART = 5.0, 10.0  # C
 _MIN_FRAMES = 3
 _WORKERS = 4
+# the format of _report.json: raised when a key is removed or renamed or changes its meaning, not when one is added
+_REPORT_SCHEMA = 1
 _LIGHT_NUMBERS = ("RA", "DEC", "SCALE", "EGAIN", "EXPOSURE")   # headers every light must carry; ANGLE is optional
 # what to say when one of them is missing and nothing stands in for it
 _SUPPLY = {"SCALE": ", and no FOCALLEN and XPIXSZ to work it out from",
@@ -1003,6 +1005,8 @@ def run(*, lights, obj: str, flats, darks, bias, catalogue, out, settings: Setti
                                           settings.protect_radius_fwhm)
 
         report = {
+            "schema": _REPORT_SCHEMA,
+            "tool_version": __version__,
             "object": obj,
             "settings": asdict(settings),
             "inputs": {"lights": {n: [str(f.path) for f in v] for n, v in by_filter.items()},

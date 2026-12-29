@@ -1,7 +1,8 @@
 # An engine that other programs can use: a design study
 
 > **A study, not a plan.** Nothing here is built or scheduled. It was written from a reading of the code at commit
-> `bfb3349` (2026-12-27). No code was changed, run or measured for it, so every cost below is an expectation.
+> `bfb3349` (2026-12-27), and line numbers are of that commit. No code was changed, run or measured for it, so every
+> cost below is an expectation.
 
 The question: how should SubExpert be refactored so that another program can use its stacking engine? Such a program
 might be a graphical front end, one that works on frames as they arrive, or one that has to work within tighter limits
@@ -14,8 +15,8 @@ than the command line assumes.
 2. **The engine takes what it needs from its caller:** the frames, the working storage, the worker pool, and somewhere
    to send messages. The command line supplies what it does today, so its results do not change.
 3. **Move in small steps**, each leaving the tool working and each proved to give the same bytes as before.
-4. **Do not refactor before the first release.** Say instead that the command line, and the files it writes, are the
-   only interface; the Python modules are internal. That keeps every later step free to change them.
+4. **Do not refactor before the first release.** The README now says that the commands, and the files they write, are
+   the supported interface and the Python modules are internal. That keeps every later step free to change them.
 
 The arithmetic is in better shape for this than the file layout suggests. Most of it already works on arrays. What
 ties it to one way of running is the code around it, mainly [`pipeline.py`](../src/subexpert/pipeline.py).
@@ -234,11 +235,9 @@ figure, so a caller with much less memory needs further work on `combine`.
 
 **Before**
 
-- Say in the README that the command line and the files it writes are the interface, and that Python modules are
-  internal and may change. Costs a sentence.
-- Consider adding the tool version and a format number to the report. Today `_report.json` carries neither, though the
-  project history and the FITS headers record the version. A report is what another program reads, and a format number
-  is much easier to add before anyone depends on the file.
+- Done after this study was written: the README says that the commands and the files they write are the interface and
+  the Python modules are internal, and `_report.json` carries `schema` and `tool_version`
+  ([usage](usage.md#what-a-run-writes)).
 - Step 0 is safe at any time, because it changes nothing in the package.
 
 **After:** everything else, in order, and only as far as a real second user needs. Steps 1 to 3 are worth doing for the
@@ -254,7 +253,7 @@ functions in the meantime, which is what step 7 and the "internal" notice are th
 | # | Decision | Recommendation | Strongest case against |
 | --: | :-- | :-- | :-- |
 | 1 | Refactor before the first release? | No; declare the Python modules internal | With no users, now is the cheapest time to move code, and the first public version would already have the clean boundary |
-| 2 | Add the version and a format number to the report now? | Yes | One more thing to keep right, and the history already records the version |
+| 2 | Add the version and a format number to the report now? | Decided: yes, added | One more thing to keep right, and the history already records the version |
 | 3 | A module or a separate package? | A module | Another program must take the commands and their dependencies with it |
 | 4 | How firm is the engine interface at first? | Provisional until a second program has used it | Whoever builds on it cannot rely on it, and must pin exact versions |
 | 5 | Must `drizzle` stay required? | Yes; every run uses it for its advice | A program that cannot build it cannot use the engine at all, for the sake of one line of advice and an option that is off by default |

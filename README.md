@@ -33,6 +33,10 @@ The rejection defaults were set on broadband data. Real narrowband sets have not
 - Stacking makes no network call; nothing is overwritten; a run that fails leaves no image or report files (its history entry, and masters kept with `--cache`, stay).
 - An exit status of its own for each kind of failure ([exit statuses](docs/agents.md)).
 
+### For other programs
+
+The supported interface is the commands: their options, exit statuses, JSON output and the files they write. The Python modules inside the package are internal and may change at any time, so run the commands rather than importing them.
+
 ### Limits today
 
 - Monochrome cameras only: lights with a `BAYERPAT` header are refused.

@@ -59,6 +59,8 @@ FITS files end in `.fit`, `.fits` or `.fts`, and may be compressed: gzip (`.gz`)
 
 For each filter it writes the master (FITS, 0 to 1 scale, TAN WCS (with SIP distortion terms where the field is found curved), NaN where no frame covers), a `_variance.fits`, a `_coverage.fits` (frames surviving per pixel) and a `_mask.fits`, and one `_report.json` with each frame's weight and rejected fraction, the frames left out and why, and the astrometric residual. Nothing is overwritten.
 
+The report begins with `schema`, the number of its format (now 1), and `tool_version`, the version that wrote it. The format number goes up when a key is removed or renamed or changes its meaning; a new key does not raise it, so a program reading a report should ignore keys it does not know.
+
 The headers give the units (`BUNIT`), the summed exposure of the frames combined (`TOTALEXP`) and the software version (`SWCREATE`). The mask holds bits: 1, saturated in a frame covering the pixel; 2, replaced as a hot pixel in more than half of those frames; 4, masked as a satellite trail in a frame; 8, no frame left.
 
 It also writes `{object}_outliers.json` ([differences between frames](trails-and-differences.md)) and adds to the [history](history.md).
