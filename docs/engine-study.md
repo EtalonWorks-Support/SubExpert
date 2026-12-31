@@ -1,12 +1,11 @@
 # An engine that other programs can use: a design study
 
-> **A study, not a plan.** Nothing here is built or scheduled. It was written from a reading of the code at commit
-> `bfb3349` (2026-12-27), and line numbers are of that commit. No code was changed, run or measured for it, so every
-> cost below is an expectation.
+> **A study, not a plan.** Nothing here is built or scheduled. It is based on reading the code at commit `bfb3349`
+> (2026-12-27), and line numbers refer to that commit. Costs are estimates, not measurements.
 
-The question: how should SubExpert be refactored so that another program can use its stacking engine? Such a program
-might be a graphical front end, one that works on frames as they arrive, or one that has to work within tighter limits
-than the command line assumes.
+How should SubExpert be refactored so that another program can use its stacking engine? That program might be a
+graphical front end, a tool that processes frames as they arrive, or one that must run within tighter limits than the
+command line assumes.
 
 ## Recommendation
 
@@ -14,16 +13,16 @@ than the command line assumes.
    publish a second package until a real second user needs one.
 2. **The engine takes what it needs from its caller:** the frames, the working storage, the worker pool, and somewhere
    to send messages. The command line supplies what it does today, so its results do not change.
-3. **Move in small steps**, each leaving the tool working and each proved to give the same bytes as before.
-4. **Do not refactor before the first release.** The README now says that the commands, and the files they write, are
-   the supported interface and the Python modules are internal. That keeps every later step free to change them.
+3. **Move in small steps**, each of which leaves the tool working and is proved to give the same bytes as before.
+4. **Do not refactor before the first release.** The README says that the commands and the files they write are the
+   supported interface and that the Python modules are internal, so later steps are free to change them.
 
-The arithmetic is in better shape for this than the file layout suggests. Most of it already works on arrays. What
-ties it to one way of running is the code around it, mainly [`pipeline.py`](../src/subexpert/pipeline.py).
+Most of the arithmetic already works on arrays. What ties it to one way of running is the code around it, mainly
+[`pipeline.py`](../src/subexpert/pipeline.py).
 
 ## 1. How the code is organized today
 
-About 8,600 lines in `src/subexpert/`, in four layers that are not marked as such.
+`src/subexpert/` has about 8,600 lines, in four informal layers.
 
 | Layer | Modules | Depends on |
 | :-- | :-- | :-- |
@@ -33,13 +32,13 @@ About 8,600 lines in `src/subexpert/`, in four layers that are not marked as suc
 | Commands | `cli`, `masters`, `match`, `luminance`, `region`, `stretch`, `fetch`, `history` | `pipeline` and the rest |
 
 `pipeline.run` ([line 945](../src/subexpert/pipeline.py)) and `pipeline.plan` (line 903) are already the two calls the
-command makes. They are not yet an engine, for the reasons below.
+command makes. The rest of this section explains why they are not yet an engine.
 
-### Where files, processes, messages, settings and arithmetic are mixed
+### Where responsibilities are mixed
 
-**Files in.** `_inputs` (`pipeline.py` line 508) scans folders and matches calibration frames to lights in one pass.
-The matching only needs each frame's header and name, but it is reached only through paths. Names matter: flat sets are
-told apart by folder and file name ([`flatsets.py`](../src/subexpert/flatsets.py)).
+**Files in.** `_inputs` (`pipeline.py` line 508) scans folders and matches calibration frames to lights in one pass. The
+matching needs only each frame's header and name, but it can be reached only through paths. Names matter, because flat
+sets are told apart by folder and file name ([`flatsets.py`](../src/subexpert/flatsets.py)).
 
 **Working files.** Every intermediate is a file in a temporary folder inside `--out` (line 959): calibration masters
 (969 to 979), calibrated lights and their saturation masks (183, 199), the registered stack and its flags (1436,
@@ -49,34 +48,34 @@ are memory maps. [`calibrate.load_stack`](../src/subexpert/calibrate.py) maps th
 [`disk.reserve_frame`](../src/subexpert/disk.py) reserves blocks in a mapped file.
 
 **Writes through views.** Several steps change the stack in place: trail masking (1467), removal of listed items (1229)
-and local normalisation (`localnorm.py` line 131). The same pattern writes the flags (1468), the mask of items rejection is to leave
-in (1212), the rejection masks (1504, 1528) and, a strip of every frame at once, `combine`'s `rejected_out`
-(`combine.py` line 146). This works because these arrays are memory maps. Storage that hands out copies would drop such
-writes without an error.
+and local normalization (`localnorm.py` line 131). The same pattern writes the flags (1468), the mask of items that
+rejection must keep (1212), the rejection masks (1504, 1528) and, a strip of every frame at once, `combine`'s
+`rejected_out` (`combine.py` line 146). This works because these arrays are memory maps. Storage that returns copies
+would silently drop these writes.
 
 **Files out.** `run` writes FITS, XISF and JSON and publishes them (1095 to 1196) between the calls that compute them.
 
 **Processes.** `run` creates a `ProcessPoolExecutor` with a fixed 4 workers (48, 960). The workers `_calibrate_one`,
-`_warp_one` and `_find_trails` (175 to 233) receive paths, load their own arrays and write their own results. Passing
-explicit jobs like this is a good base: it is already close to what a caller-supplied pool needs.
+`_warp_one` and `_find_trails` (175 to 233) receive paths, load their own arrays and write their own results. This is
+already close to what a caller-supplied pool needs.
 
 **Messages.** `pipeline.py` prints progress to standard output and warnings to standard error from about twenty places
 (for example 673, 782, 993, 1156). `cli` gets clean `--json` output by redirecting standard output (`cli.py` line
 204). Warnings carry no code, and some are only printed, not put in the report.
 
-**Cancelling.** [`stopping.py`](../src/subexpert/stopping.py) turns signals into `SystemExit`, which unwinds and
-removes temporary files. It works only on the main thread. A program that embeds the run has no other way to stop it.
+**Cancelling.** [`stopping.py`](../src/subexpert/stopping.py) turns signals into `SystemExit`, which unwinds and removes
+temporary files. It works only on the main thread. A program that embeds the run has no way to stop it.
 
-**Errors.** There are good exception classes (`StackError`, `HeaderError`, `AstrometryError`, `SettingsError`,
+**Errors.** There are specific exception classes (`StackError`, `HeaderError`, `AstrometryError`, `SettingsError`,
 `PixelError`, `DiskFull` and others), but the stable codes that callers act on live only in `cli` (`_EXITS`, `_code`).
 Several messages name command line flags (`pipeline.py` 52, 456, 534, 549) or a command to run (`catalogue.py` 116).
 
 **Settings.** [`Settings`](../src/subexpert/settings.py) is a frozen dataclass, which suits an engine. Its values are
-checked only in `settings.load`, so a `Settings(...)` built directly is not checked. Some things that shape a run are
-constants instead: the worker count (`pipeline.py` 48) and the memory budget for strips
+checked only in `settings.load`, so a `Settings(...)` built directly is not checked. Some values that shape a run are
+constants: the worker count (`pipeline.py` 48) and the memory budget for strips
 ([`memory.py`](../src/subexpert/memory.py) line 19).
 
-**Shared state.** `frames` keeps a module-wide set of warnings already passed on, and `frames` and `xisf` use
+**Shared state.** `frames` keeps a module-wide set of warnings already issued, and `frames` and `xisf` use
 `warnings.catch_warnings`, which is not safe across threads. Two runs in one process on two threads are not supported.
 
 **Private names across modules.** `masters`, `luminance` and `match` call underscore functions of `pipeline`
@@ -85,11 +84,10 @@ constants instead: the worker count (`pipeline.py` 48) and the memory budget for
 ### What is already usable
 
 `calibrate.calibrate_light` and `correct_hot_pixels`, `stars.detect`, `register.match`, `warp` and `warp_nearest`,
-`astrometry.solve` and `combine.combine` take arrays and objects, not paths. `combine.combine` uses little of its
-stack (its shape and length, `stack[i]`, `stack[:, rows]` and iteration), so another object that answers those can
-stand in for the memory map. A program can call
-these today. What it cannot get is the logic between them: which calibration goes with which light, the reference
-choice, flux scaling and weights, the order of masking and rejection, and the report.
+`astrometry.solve` and `combine.combine` take arrays and objects, not paths. `combine.combine` uses little of its stack
+(its shape and length, `stack[i]`, `stack[:, rows]` and iteration), so another object that supports those can stand in
+for the memory map. A program can call these today. What it cannot get is the logic between them: which calibration goes
+with which light, the reference choice, flux scaling and weights, the order of masking and rejection, and the report.
 
 ## 2. The boundary
 
@@ -99,15 +97,15 @@ choice, flux scaling and weights, the order of masking and rejection, and the re
 | :-- | :-- |
 | Matching calibration to lights, from names and headers | Finding files in folders |
 | Calibration, stars, registration, plate solving, grading | Arguments, `--config`, `--describe`, exit statuses |
-| Trails, listed differences, local normalisation, combine, drizzle, crop | Writing FITS, XISF and JSON, and publishing them safely |
+| Trails, listed differences, local normalization, combine, drizzle, crop | Writing FITS, XISF and JSON, and publishing them safely |
 | The report and the outlier list, as data | Project history |
 | Estimates of memory and disk | Signals, printing, checks on the output folder |
 
-Matching belongs in the engine: any other program would otherwise write it again, and get it slightly differently.
+Matching belongs in the engine. Otherwise every other program would have to rewrite it, with slightly different results.
 
 ### The interface
 
-A sketch, not a specification. Names are placeholders.
+This is a sketch, and the names are placeholders.
 
 ```python
 plan = engine.plan(frames, obj, catalogue, settings, resources)   # reads headers only
@@ -129,38 +127,37 @@ report = engine.run(plan, host, sink)
 | `sink` | Receives each filter's arrays and headers as they are ready, then the crop rectangle (known only after every filter), then the report. The command line's sink writes to the temporary folder, reads masters back for `--autocrop` and `--xisf` as now, and publishes everything at the end. The check that no output exists stays before any work |
 | Errors | One base class with a `code` equal to today's `--json` codes. The command prints the same messages as now; it adds the parts that name flags or look at folders (for example what a folder does hold) |
 
-Below `run`, the engine should also expose the **per-frame steps**: calibrate one light and find its stars, register
-it, warp it. A program that works as frames arrive needs these, and they are what the workers would call, so they are
-tested by every run.
+Below `run`, the engine should also expose the **per-frame steps**: calibrate one light and find its stars, register it,
+warp it. A program that works as frames arrive needs these, and the workers would call them too, so every run tests
+them.
 
-**What this does not give.** A stack that updates with each new frame needs running sums. That is new arithmetic,
-with no rejection across the whole set at first, so its pixels would differ from a normal run. It can be added beside
-the engine later; no refactoring produces it.
+**Not covered.** A stack that updates with each new frame needs running sums. That is new arithmetic, without rejection
+across the whole set at first, so its pixels would differ from a normal run. It can be added beside the engine later.
 
 ### Alternatives
 
 | Option | For | Against |
 | :-- | :-- | :-- |
-| **Leave the code as it is** and let programs run the command (`--json`, `--dry-run`, `--describe`, exit statuses) | No work and no risk. It is a real interface already, and enough for a front end on a desktop | No results as each frame is done, no progress a program can parse, needs processes, files and memory maps |
+| **Leave the code as it is** and let programs run the command (`--json`, `--dry-run`, `--describe`, exit statuses) | No work and no risk. It is already a complete interface, and enough for a desktop front end | No per-frame results or machine-readable progress. Needs processes, files and memory maps |
 | Leave it as it is and let programs import the array functions | No work | They copy the logic between the functions, which then drifts. Any internal change breaks them |
 | **`subexpert.engine` in the same package (recommended)** | One copy of the logic, one version, results proved unchanged step by step | Work, and a risk of changing results by accident while moving code |
-| Design a new API first and rewrite the driver to it | Cleanest interface | The driver holds many tested rules that are easy to lose. No second user yet to say whether the design is right |
+| Design a new API first and rewrite the driver to it | Cleanest interface | The driver holds many tested rules that are easy to lose. There is no second user yet to test the design |
 
-If the only other program will run on an ordinary desktop and only needs finished masters, the first row is the right
-answer and no engine is needed.
+If the other program runs on an ordinary desktop and needs only finished masters, the first option is right and no
+engine is needed.
 
 ## 3. One package or two
 
 **One package, a module inside it.**
 
-- One version number, one place for fixes, and the engine cannot fall out of step with the command.
-- Users see no change: the same install and the same commands.
-- A program that wants the engine installs `subexpert` and pins an exact version. The engine is **provisional** until
-  a second program has used it for a while; only the command line is promised.
-- The cost: such a program also installs the commands, and `drizzle`, `lz4` and `zstandard`. `xisf` already imports
-  the last two only when needed. `drizzle` is different: every run needs it, asked for or not, because the drizzle
-  advice in the report tests coverage with it (`drizzle.advise`, called at `pipeline.py` line 1518, for undersampled,
-  dithered sets of 15 frames or more). Doing without it would mean rewriting that test or dropping the advice.
+- There is one version number and one place for fixes, and the engine cannot fall out of step with the command.
+- Users see no change to the install or the commands.
+- A program that wants the engine installs `subexpert` and pins an exact version. The engine is **provisional** until a
+  second program has used it for a while; only the command line is promised.
+- The cost is that such a program also installs the commands, and `drizzle`, `lz4` and `zstandard`. `xisf` already
+  imports the last two only when needed. `drizzle` is different: every run needs it, because the drizzle advice in the
+  report tests coverage with it (`drizzle.advise`, called at `pipeline.py` line 1518, for undersampled, dithered sets of
+  15 frames or more). Doing without it would mean rewriting that test or dropping the advice.
 
 Split into two packages when one of these happens: a user cannot install what the command line needs; the engine needs
 releases on its own schedule; or a second program needs a stable interface while the command line keeps changing. With
@@ -177,32 +174,32 @@ Before step 1, write a script that runs a fixed set of inputs through every comm
 - the report and outlier JSON;
 - the exit status, standard output and standard error.
 
-Before comparing, replace folder paths, and drop only what differs between two runs of the same code: versions, times,
-history ids and the working folder, the free disk space a dry run states, and the creation time in XISF headers.
+Before comparing, replace folder paths and drop only what differs between two runs of the same code: versions, times,
+history ids, the working folder, the free disk space in a dry run, and the creation time in XISF headers.
 
-The inputs are small synthetic sets and at least one real set of full-size frames. Cover, alone and in the pairs that
-reach different code:
+The inputs are small synthetic sets and at least one real set of full-size frames. Cover these, alone and in the pairs
+that reach different code:
 
 - the defaults and `--dry-run`;
 - `--mask-trails`; `--drizzle 2` alone, with `--mask-trails` (a write that only that pair reaches, line 1528) and with
-  local normalisation; `--drizzle auto` on a set that it does drizzle;
+  local normalization; `--drizzle auto` on a set that it does drizzle;
 - `--local-normalization plane` and `quadratic`; each `--rejection` method;
-- `--scale-darks` on inputs whose darks do not match; `--cache` once to build and once to reuse; ready masters as inputs;
+- `--scale-darks` on inputs whose darks do not match; `--cache` once to build and once to reuse; ready masters as
+  inputs;
 - `--nightly-flats`, `--flats-for`, `--match-star-sizes` with and without `--filter-sharpness`;
 - `--keep-outlier`, `--remove-outlier`, `--keep-flagged`, `--no-flag-outliers`;
 - `--max-fwhm`, `--reference-filter`, `--egain`, `--autocrop`, `--xisf`;
 - one case for each exit status that can be provoked.
 
-**First run the unchanged code twice and confirm it agrees with itself.** That has not been checked.
+**First run the unchanged code twice and confirm that the results agree.** This has not been checked.
 
-The pass mark for every refactoring step is **identical**, with the same machine, library versions and thread counts.
-A change that moves any pixel is not refactoring: make it separately and say so. Where an outside caller later uses
-another processor or another build of the libraries, identical results are not to be expected, and that caller needs a
-stated tolerance, for example every master pixel within 0.01 of its own noise, the same frames used, and identical
-masks.
+The pass mark for every refactoring step is **identical**, with the same machine, library versions and thread counts. A
+change that alters any pixel is not refactoring, and should be made and described separately. A caller that uses another
+processor or another build of the libraries cannot expect identical results, and needs a stated tolerance, for example
+every master pixel within 0.01 of its own noise, the same frames used, and identical masks.
 
-Also record wall time, peak memory and peak temporary disk. Pass mark, set now: with the command line's own store and
-pool, each within 5% of before.
+Also record wall time, peak memory and peak temporary disk. With the command line's own store and pool, each must stay
+within 5% of its earlier value.
 
 The existing tests stay as the second check. Those that call private functions would move with the code.
 
@@ -220,12 +217,12 @@ The existing tests stay as the second check. Those that call private functions w
 | 7 | Expose the per-frame steps the workers use; add cancel checks | Small | None |
 | 8 | Only when a second program has used it: promise the interface | | |
 
-Two traps to watch:
+Two risks to watch:
 
 - **The master cache keys on source files.** [`cache.py`](../src/subexpert/cache.py) line 29 hashes `calibrate`,
-  `frames` and `xisf`. If calibration code moves to another module and that list is not updated, `--cache` could reuse
-  a master built by older code.
-- **Writes through views** (section 1). Step 5 must find all of them; the second store is what catches a missed one.
+  `frames` and `xisf`. If calibration code moves to another module and that list is not updated, `--cache` could reuse a
+  master built by older code.
+- **Writes through views** (section 1). Step 5 must find all of them. The second store will expose any that are missed.
 
 For scale, `memory.py` puts a run on 26 megapixel frames at about 2 GB of whole-frame arrays in the combine, plus up to
 2 GB of strips. The strip budget can be lowered without changing results. Refactoring alone does not reduce the first
@@ -235,25 +232,26 @@ figure, so a caller with much less memory needs further work on `combine`.
 
 **Before**
 
-- Done after this study was written: the README says that the commands and the files they write are the interface and
-  the Python modules are internal, and `_report.json` carries `schema` and `tool_version`
-  ([usage](usage.md#what-a-run-writes)).
-- Step 0 is safe at any time, because it changes nothing in the package.
+- Already done: the README says that the commands and the files they write are the interface and that the Python modules
+  are internal, and `_report.json` carries `schema` and `tool_version` ([usage](usage.md#what-a-run-writes)).
+- Step 0 can be done at any time, because it does not change the package.
 
-**After:** everything else, in order, and only as far as a real second user needs. Steps 1 to 3 are worth doing for the
-code's own sake. Steps 4 to 7 should wait for someone who will use them.
+**After**
 
-**The trade-off.** Refactoring first touches the longest and most intricate file just before people start to rely on
-it, to serve a user that does not exist yet. Waiting risks little, because what people will depend on (flags, exit
-statuses, file formats) does not change in any step above. The risk of waiting is a second program built on internal
-functions in the meantime, which is what step 7 and the "internal" notice are there to limit.
+- Do everything else, in order, and only as far as a real second user needs. Steps 1 to 3 are worth doing for the code's
+  own sake. Steps 4 to 7 should wait for someone who will use them.
+
+**The trade-off.** Refactoring first touches the longest and most intricate file just before people start to rely on it,
+for a user that does not exist yet. Waiting risks little, because what people will depend on (flags, exit statuses, file
+formats) does not change in any step above. The risk of waiting is a second program built on internal functions in the
+meantime, which step 7 and the "internal" notice are meant to limit.
 
 ## 6. Decisions for the maintainer
 
 | # | Decision | Recommendation | Strongest case against |
 | --: | :-- | :-- | :-- |
 | 1 | Refactor before the first release? | No; declare the Python modules internal | With no users, now is the cheapest time to move code, and the first public version would already have the clean boundary |
-| 2 | Add the version and a format number to the report now? | Decided: yes, added | One more thing to keep right, and the history already records the version |
+| 2 | Add the version and a format number to the report now? | Yes (done) | One more thing to maintain, and the history already records the version |
 | 3 | A module or a separate package? | A module | Another program must take the commands and their dependencies with it |
 | 4 | How firm is the engine interface at first? | Provisional until a second program has used it | Whoever builds on it cannot rely on it, and must pin exact versions |
 | 5 | Must `drizzle` stay required? | Yes; every run uses it for its advice | A program that cannot build it cannot use the engine at all, for the sake of one line of advice and an option that is off by default |

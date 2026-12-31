@@ -1,15 +1,21 @@
-# The history of your processing
+# Processing history
 
-> **Work in progress.** SubExpert is not released yet. Commands, settings, output formats and results may still change.
+Every command that works on your frames or masters records what it did in `subexpert-history.jsonl`, with one line when it starts and one when it ends. Entries are only ever added, so you can see later how a dataset was processed. An entry holds:
 
-Every command that works on your frames or masters records what it did in `subexpert-history.jsonl`, one line when it starts and one when it ends, and only ever adds to it: you can go back and see how a dataset was processed. An entry holds the time, the tool's version, the command line, the settings with their default or chosen values, the frames used, the alignment residual of each light stacked, the lights left out and why, which flats went with which night's lights, the files written, the warnings, and whether it finished, failed or was stopped. A command that was killed shows as one that did not finish. `--note TEXT` (again for more) keeps why something was done: that the images are for measurement, or why flats of another night were taken.
+- the time, the SubExpert version, the command line and every setting;
+- the frames used, the lights left out and why, and the flats used for each night;
+- the alignment residual of each light stacked;
+- the files written and any warnings;
+- whether the command finished, failed or was stopped. A command that was killed is shown as unfinished.
 
-The history of a command is the nearest one in its output folder or above it, or a new one in the output folder. For a project with several output folders, give `--project FOLDER` the first time; later commands writing inside it find it. `--dry-run` changes nothing and records nothing, and neither does fetching the star catalogue. A history in your home folder is not taken up by the folders below it.
+`--note TEXT` records why something was done, such as why flats from another night were used. It can be given more than once.
+
+A command uses the nearest history in its output folder or above it, or starts a new one in the output folder. A history in your home folder is not used for the folders below it. For a project with several output folders, give `--project FOLDER` the first time, and later commands that write inside that folder will find it. Dry runs and `subexpert-fetch` are not recorded.
 
 ```bash
 subexpert-history my-project                 # every entry, oldest first
 subexpert-history my-project --show ID       # one entry in full
-subexpert-history my-project --json          # all of them, for a program
+subexpert-history my-project --json          # every entry as JSON
 subexpert-history my-project --add-note "Flats of 2026-10-02: the nearest set."
 ```
 

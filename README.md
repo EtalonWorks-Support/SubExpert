@@ -1,76 +1,67 @@
 # EtalonWorks™ SubExpert: an agent-first calibration and stacking tool
 
-> **Work in progress.** This is not released yet. Commands, settings, output formats and results may still change.
+> **Work in progress.** SubExpert is not released yet. Commands, settings, output formats and results may still change.
 
-`subexpert` turns one target's raw frames into linear, calibrated masters, one per filter, from the command line. The design goal is to be **filter agnostic**: broadband, narrowband or any other filter. It is meant to be a tool that an AI agent can run unattended as well as a person can: efficient to call, cheap to read, and safe to retry.
-
-**This is an early version.** The stacking works, but it has been tested on one telescope and camera only. The agent-first interface is partly built. Read the [limits](#limits-today) before relying on it.
+`subexpert` is a command-line tool that calibrates and stacks one target's raw monochrome frames into linear masters, one per filter. It is designed to be run by AI agents as well as people: it takes flags and files, reports results as JSON, and is safe to run again.
 
 ## Why
 
-- **Agents do unattended work.** Stacking is a long, repeatable job with a few real decisions. A tool driven by flags and files, with no windows to click, lets an agent do it, check the result and try again.
-- **Fine control over stacking.** When masters feed measurements or training data, every setting that shaped a pixel should be chosen on purpose and recorded.
-- **Linear output.** Masters stay linear, with their noise measured, for work that reads pixel values.
+- **Unattended work.** Stacking is a long, repeatable job with only a few real decisions. An agent can run it, check the result and try again.
+- **Control.** Every setting that shapes the result can be chosen, and is recorded in the report.
+- **Linear output.** Masters stay linear, with their noise measured, ready for photometry and other measurements.
 
-## Filter agnostic
+## Features
 
-Any filter a capture program names stacks the same way: there is no list of filter names and no filter that must be present, and each filter may have its own exposure length. Every filter is registered to one reference frame, the sharpest of the filter that shows the most stars; `--reference-filter` chooses another.
+- Reads FITS and XISF frames and calibration masters, and writes FITS masters with optional [XISF](docs/usage.md#xisf) copies.
+- Builds master bias, darks and flats, corrects hot pixels, and can [scale darks](docs/calibration.md#darks-of-another-exposure-or-temperature).
+- Checks that darks and bias match the lights in gain, offset, binning, readout mode and sensor temperature.
+- Registers every filter to one reference frame, including frames taken after a meridian flip.
+- Finds [satellite trails and other differences between frames](docs/trails-and-differences.md), and can remove them.
+- Matches flux and sky level, then combines weighted frames with a choice of [rejection methods](docs/settings.md#rejection).
+- Adds sky coordinates (WCS) by [plate solving](docs/plate-solving.md) against a local star table.
+- Can combine the broadband masters into a [synthetic luminance](docs/after-stacking.md#synthetic-luminance).
+- Writes a master, variance map, coverage map and pixel mask for each filter, and one JSON report of the inputs, the settings, the frame weights and the frames left out.
+- Takes settings from flags or a JSON file.
+- Stacks without network access, never overwrites a file, and removes incomplete image and report files if a run fails.
+- Returns a distinct [exit status](docs/agents.md) for each kind of failure.
 
-The rejection defaults were set on broadband data. Real narrowband sets have not yet been measured.
+The supported interface is the commands: their options, exit statuses, JSON output and the files they write. The Python modules are internal and may change at any time.
 
-## What it does today
+## Requirements and limits
 
-- Frames and calibration masters are read as FITS or XISF; masters can also be written as XISF ([XISF](docs/usage.md#xisf)).
-- Master bias, dark and flats; calibration; hot-pixel correction; dark scaling when asked ([calibration](docs/calibration.md)).
-- Star detection and registration to one reference frame for all filters, meridian flips included.
-- Satellite trails recorded (masked with `--mask-trails`); differences between frames listed, and by default those away from stars left out of the master.
-- Flux and sky matching, a choice of rejection (`noise-model`, `winsorized`, `none`), weighted combination.
-- A WCS fitted to a local star table: 2MASS, UCAC4 or Gaia DR3. The header's pointing and pixel scale need only be roughly right; a solution the stars do not firmly support is refused.
-- Darks and bias checked against the lights: gain, offset, binning, readout mode and sensor temperature.
-- When asked, a [synthetic luminance](docs/after-stacking.md#synthetic-luminance) from the broadband masters (`subexpert-luminance`), weighted by each filter's measured signal and noise.
-- For each filter a master, a variance map, a coverage map and a pixel mask (FITS), and one JSON report with the inputs, the settings, each frame's weight and rejected fraction, and the frames left out and why.
-- Settings from flags or a JSON file (`--config`); each run states every setting beside its default.
-- Stacking makes no network call; nothing is overwritten; a run that fails leaves no image or report files (its history entry, and masters kept with `--cache`, stay).
-- An exit status of its own for each kind of failure ([exit statuses](docs/agents.md)).
-
-### For other programs
-
-The supported interface is the commands: their options, exit statuses, JSON output and the files they write. The Python modules inside the package are internal and may change at any time, so run the commands rather than importing them.
-
-### Limits today
-
-- Monochrome cameras only: lights with a `BAYERPAT` header are refused.
-- Developed and tested on Linux. It has not been run on macOS or Windows.
-- Raw frames of unsigned 16-bit counts; floating point frames, such as processed masters, are refused.
-- Raw FITS or XISF frames with the headers the capture software wrote (`IMAGETYP`, `OBJECT`, `EXPOSURE` or `EXPTIME`, `DATE-OBS`, `EGAIN` unless you give `--egain`, and the pointing: `RA`, `DEC`, and `SCALE` or `FOCALLEN` with `XPIXSZ`; `FILTER` where there is one). One exposure length per filter. [What stands in for a missing header](docs/usage.md#headers-and-what-stands-in-for-them).
-- Tested on one telescope and camera only. Plate solving has also been tested on simulated frames.
-- Plate solving needs 20 matched stars, takes the pointing and scale from the headers (there is no blind solving), and **failed three of the four pass marks set for it**. A wrong solution affects the sky coordinates only, not the pixels. See [plate solving](docs/plate-solving.md).
-- **The satellite trail check is not reliable yet.** On test data it reports "fail" for roughly a third to a half of the trails that are in fact gone. A "fail" means: look there.
-- Memory and temporary disk can be large. With the default settings, 26 megapixel frames and four filters of 50 lights each need about 5 GB of memory and about 16 GB of temporary disk. That is one example, not a ceiling: disk use grows with the frame size, the number of filters and above all the number of lights in the largest filter, and much more with `--drizzle` or `--match-star-sizes`. Memory grows little with more frames. `--dry-run` estimates both for your data: have at least the estimated disk space free. On two large runs, of about 300 and 400 lights, we saw about 26 and 31 GB in use, less than the dry run's estimates of about 61 and 48 GB. Those were spot checks during the runs, not measured peaks, so plan by the estimate.
+- Linux, with Python 3.11 or later.
+- Monochrome cameras only. Lights with a `BAYERPAT` header are refused.
+- Raw frames must hold unsigned 16-bit counts, in FITS or XISF, with the [headers](docs/usage.md#headers) written by the capture software.
+- All lights of a filter must have the same exposure length.
+- Plate solving needs approximate pointing and pixel scale from the headers, and at least 20 matched stars.
+- The satellite trail check often fails trails that have in fact been removed. Treat a "fail" as a place to inspect.
+- With the default settings, four filters of 50 lights each at 26 megapixels need about 5 GB of memory and 16 GB of temporary disk. Disk use grows with the frame size and the number of lights, and is much higher with `--drizzle` or `--match-star-sizes`. `--dry-run` estimates both for your data.
 
 ## Install
 
-Python 3.11 or later. From a clone of this repository:
+From a clone of this repository:
 
 ```bash
 git clone https://github.com/EtalonWorks-Support/SubExpert
 cd SubExpert
-pip install .
+pip install .          # or: uv tool install .
 ```
 
-or `uv tool install .`. Without cloning: `uv tool install git+https://github.com/EtalonWorks-Support/SubExpert`. It needs NumPy, SciPy, Astropy, drizzle, and lz4 and zstandard for compressed XISF.
+Without a clone:
 
-To update, run `git pull` in your clone, then `pip install .` or `uv tool install --reinstall .`, whichever you used. Without a clone:
+```bash
+uv tool install git+https://github.com/EtalonWorks-Support/SubExpert
+```
+
+To update a clone, run `git pull`, then `pip install .` or `uv tool install --reinstall .`. To update without a clone:
 
 ```bash
 uv tool install --reinstall git+https://github.com/EtalonWorks-Support/SubExpert
 ```
 
-An install made before XISF support was added needs to be updated this way to get lz4 and zstandard.
-
 ## First run
 
-`subexpert` calibrates one target's raw monochrome lights and stacks them into one linear master per filter, all on one common grid. It needs flats for each filter, darks of each exposure the lights use, bias frames (or [masters](docs/calibration.md#calibration-masters) of them), and a table of the field's stars. It makes no network call:
+You need lights, flats for each filter, darks of each exposure the lights use, bias frames, and a table of the field's stars:
 
 ```bash
 # field-2mass.ecsv: the 2MASS stars of the field
@@ -78,28 +69,24 @@ subexpert --lights raw/light --object "My target" --flats raw/flat --darks raw/d
     --catalogue field-2mass.ecsv --out masters/
 ```
 
-The star table is described in [Running a stack](docs/usage.md).
+[Running a stack](docs/usage.md) explains the inputs, including how to get the star table.
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md).
-
-## Acknowledgement
-
-This tool can use the 2MASS Point Source Catalog. This publication makes use of data products from the Two Micron All Sky Survey, which is a joint project of the University of Massachusetts and the Infrared Processing and Analysis Center/California Institute of Technology, funded by the National Aeronautics and Space Administration and the National Science Foundation. (Skrutskie et al. 2006, AJ 131, 1163.)
-
-Thank you to Pleiades Astrophoto S.L. for creating the [XISF specification](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) and making it publicly available. SubExpert's XISF support is its own, written from that specification; Pleiades Astrophoto has not reviewed or endorsed it.
+See the [documentation index](docs/README.md).
 
 ## Feedback, bugs and feature requests
 
-[Open a GitHub issue](https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose): there is a short form for each.
+[Open a GitHub issue](https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose) and choose a form.
 
-## Open source
+## Licence
 
-`subexpert` is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 EtalonWorks LLC (see [NOTICE](NOTICE)). The licence does not grant any right to the EtalonWorks name or logos. Contributions are accepted under the same licence.
+SubExpert is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 EtalonWorks LLC (see [NOTICE](NOTICE)). The licence does not grant any right to the EtalonWorks name or logos. Contributions are accepted under the same licence.
 
-**No software release yet.** There are no version tags or packages of SubExpert; install from the repository.
+The star catalogue files in the separate `star-catalog-v1` release are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They are selected and repackaged by EtalonWorks LLC from the public-domain 2MASS All-Sky Point Source Catalog, without endorsement by NASA or Caltech.
 
-**Which licence covers what.** The code in this repository is under Apache 2.0. The star catalogue files published as the separate `star-catalog-v1` release are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/); they come from the public-domain 2MASS All-Sky Point Source Catalog, selected and repackaged by EtalonWorks LLC without endorsement by NASA or Caltech.
+## Acknowledgements
 
-The tool needs no Gaia data. The table meant for use is the 2MASS Point Source Catalog. Apart from the Python standard library, the package imports only NumPy, SciPy, Astropy, drizzle, zstandard (all BSD-3) and lz4 (BSD).
+This tool can use the 2MASS Point Source Catalog. This publication makes use of data products from the Two Micron All Sky Survey, which is a joint project of the University of Massachusetts and the Infrared Processing and Analysis Center/California Institute of Technology, funded by the National Aeronautics and Space Administration and the National Science Foundation. (Skrutskie et al. 2006, AJ 131, 1163.)
+
+Thank you to Pleiades Astrophoto S.L. for creating the [XISF specification](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) and making it publicly available. SubExpert's XISF support was written independently from that specification. Pleiades Astrophoto has not reviewed or endorsed it.

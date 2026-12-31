@@ -1,34 +1,49 @@
 # Satellite trails and differences between frames
 
-> **Work in progress.** SubExpert is not released yet. Commands, settings, output formats and results may still change.
-
 ## Satellite trails
 
-- **Found.** In each filter, every registered frame is compared with the median of the frames, where stars and the target largely cancel, and straight lines in the difference are measured.
-- **Recorded.** The report gives each frame's trails: end points in the master's pixels and in the frame's own, length, width and peak brightness (in units of the frame's noise).
-- **Masked.** With `--mask-trails` a trail's pixels are left out of the combine, around bright stars too. The mask file marks them (bit 4). Without it, rejection alone removes trails, and on bright signal a trail can survive.
-- **Checked.** The recorded positions are compared with each master: in every 256 px of a trail, the level and noise along it against the two sides. The report says pass or fail for each trail, masked or not. Stars and structure in the sky along a trail can fail it although the trail is gone: a fail means "look here", not proof of residue.
+- **Finding.** Each registered frame is compared with the median of its filter's frames, which largely cancels the stars and the target. Straight lines in the difference are measured.
+- **Recording.** The report gives each trail's end points (in the pixels of the master and of the frame), length, width and peak brightness (in units of the frame's noise).
+- **Masking.** `--mask-trails` leaves a trail's pixels out of the combine, including around bright stars, and marks them in the mask file (bit 4). Without it, trails are removed only by rejection, and a trail crossing bright signal can survive.
+- **Checking.** Along every 256 px of a recorded trail, the master's level and noise are compared with those on either side. The report gives a pass or fail for each trail, masked or not.
 
-With only a handful of frames the noise part of the check can fail although the trail is gone: leaving a frame out raises the noise along the trail.
+A "fail" marks a place to inspect and does not prove that the trail remains. In tests, a third to a half of the trails that were gone still failed, because of stars and sky structure along the trail. With only a few frames, the noise check can also fail because leaving a frame out raises the noise along the trail.
 
-To be found by the trail search a trail must be about 200 px long and stand clear of the noise, and it must be at least `min_trail_length` long to count as a satellite's. A fainter one is left to rejection.
+The search finds trails about 200 px or longer that stand clear of the noise. Fainter ones are left to rejection.
 
-## Differences between frames, and small stacks
+## Differences between frames
 
-A few frames are enough: a filter needs three. Where `min_weight` alone would leave fewer, the best of the frames below that weight stay, with a warning.
+SubExpert tells satellites from moving objects by the length of the trail. A trail of at least `min_trail_length` (90 arcsec by default; the run prints it in pixels) counts as a satellite's.
 
-A satellite trail is told from a moving object's by its length. A trail of at least `min_trail_length` (90 arcsec; the run prints it in pixels) is a satellite's. Everything else that stands above the other frames by `flag_sigma` and is not clearly a cosmic ray (too sharp to be starlight) or a hot pixel is listed in `{object}_outliers.json`, strongest first, for you or your agent to judge. The tool does not say what an item is. Each has:
+Anything else that stands above the other frames by `flag_sigma`, and is not clearly a cosmic ray (too sharp to be starlight) or a hot pixel, is listed in `{object}_outliers.json`, strongest first. SubExpert does not identify the items; that is left to you or your agent. Each item has:
 
-- an `id`, the frame, the mid-exposure time, its place on the master and on the frame, and RA and Dec;
-- size, length, elongation, angle, brightness, significance and likeness to a star;
-- the distance to the nearest star of the field, and `near_star`: within three star widths of a star, or of a place that is saturated or stands far above the sky in most frames (a bright galaxy or nebula), or at a star or knot of most frames that is at least a fifth as high as the item (seeing changes show in all these places);
-- whether it touches the edge of the data (its length is then only the part seen);
-- `lineup`: items of other frames of the same filter that sit where one object at a steady rate would be, with the rate and direction (three frames or more; only each filter's 300 strongest items away from stars are tried, and the list says how many were not);
-- `removed`: whether it was taken out;
-- `in_stack`: `yes`, `no` or `partly`, whether its pixels are in the master.
+- an `id`, the frame, the time of mid-exposure, its position on the master and on the frame, and its RA and Dec;
+- its size, length, elongation, angle, brightness, significance and likeness to a star;
+- the distance to the nearest star, and `near_star`, which marks places where changes in seeing appear as differences: within three star widths of a star, or of a place that is saturated or far above the sky in most frames (such as a bright galaxy or nebula), or at a star or knot in most frames that is at least a fifth as high as the item;
+- whether it touches the edge of the data, in which case its length covers only the visible part;
+- `lineup`: items in other frames of the same filter that fit one object moving at a steady rate, with the rate and direction. This needs at least three frames. Only each filter's 300 strongest items away from stars are tried, and the list says how many were not;
+- `removed`: whether it was removed;
+- `in_stack`: whether its pixels are in the master (`yes`, `no` or `partly`).
 
-**A listed item away from stars is removed from the master by default**: its pixels in that frame are left out, and the rest of the frame counts as usual. An item seen in one frame is usually not what a picture or a measurement is after. Removal never takes a pixel's last frame, and where it leaves two frames or fewer, rejection leaves them in. A streak long enough to count as a satellite that the trail search did not find is removed the same way; it is not a list item, but `long_streaks` gives its id, which `--keep-outlier` takes. Items near a star (mostly seeing changes) are left to rejection. `--keep-flagged` leaves every listed item in; `--keep-outlier ID` keeps one and `--remove-outlier ID` takes one out (also near a star). Both can be given more than once, or as `keep_outliers` and `remove_outliers` lists in the config file; write the rerun to a new folder. To measure a mover, use the single frames.
+### Removal
 
-Objects fainter than the noise, or moving less than about a star width between frames, can be missed. There is no track and stack. `--no-flag-outliers` turns off the list and the removal.
+**By default, listed items away from stars are removed from the master.** Only the item's pixels in that frame are left out. Items near a star are mostly seeing changes and are left to rejection. Removal never takes a pixel's last frame, and if it leaves two frames or fewer, rejection leaves them in.
+
+| Flag | Effect |
+| :-- | :-- |
+| `--keep-flagged` | keeps every listed item |
+| `--keep-outlier ID` | keeps one item |
+| `--remove-outlier ID` | removes one item, even near a star |
+| `--no-flag-outliers` | turns off both the list and the removal |
+
+`--keep-outlier` and `--remove-outlier` can be given more than once, or as `keep_outliers` and `remove_outliers` lists in the config file. Write the new run to a new folder.
+
+A streak long enough to be a satellite's, but missed by the trail search, is also removed. It is not a list item, but `long_streaks` gives its id, which `--keep-outlier` accepts.
+
+To measure a moving object, use the single frames. Objects fainter than the noise, or moving less than about a star width between frames, can be missed. SubExpert does not track and stack moving objects.
+
+## Small stacks
+
+Each filter needs at least three frames. If `min_weight` alone would leave fewer, the best of the frames below that weight are kept, with a warning.
 
 [All documentation](README.md)
