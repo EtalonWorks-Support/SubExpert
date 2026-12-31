@@ -60,7 +60,7 @@ def _alike(found: list, what: str, temperature: bool) -> None:
         values = {pipeline._value(f.header, key) for f in found}
         if len(values) > 1:
             raise pipeline.StackError(f"the {what} differ in {key}: {', '.join(sorted(map(str, values)))}")
-    temperatures = [float(f.header["CCD-TEMP"]) for f in found if "CCD-TEMP" in f.header]
+    temperatures = [pipeline._temperature(f) for f in found if "CCD-TEMP" in f.header]
     if temperature and temperatures and max(temperatures) - min(temperatures) > _TOLERANCE:
         raise pipeline.StackError(f"the {what} are not all at one temperature: {min(temperatures):.1f} to "
                                   f"{max(temperatures):.1f} C")
@@ -71,9 +71,10 @@ def _sets(bias, darks, flats, nightly: bool) -> dict:
     out = {}
     if bias:
         found = frames.scan(bias, imagetyp="BIAS")
-        if not found:
+        if found:
+            out["master_bias.fits"] = ("bias", found)
+        elif not (flats and frames.scan(bias, imagetyp="MASTER BIAS")):  # a master will do to build flats with
             raise pipeline.StackError(f"no bias frames{frames.folders_only(bias)}")
-        out["master_bias.fits"] = ("bias", found)
     if darks:
         found = frames.scan(darks, imagetyp="DARK")
         if not found:
@@ -94,8 +95,22 @@ def _sets(bias, darks, flats, nightly: bool) -> dict:
             parts = ["master_flat", pipeline._safe(frame.filter_name), night]
             out.setdefault("_".join(p for p in parts if p) + ".fits", ("flat", []))[1].append(frame)
     for name, (kind, members) in out.items():
+        filters = sorted({f.filter_name for f in members})
+        if kind == "flat" and len(filters) > 1:
+            raise pipeline.StackError(f"two filter names give the same file name: {', '.join(filters)}")
         _alike(members, f"frames of {name}", temperature=kind != "flat")
     return out
+
+
+def _fits_the_flats(bias: list, flats: list) -> None:
+    """Refuse a bias of another size than the flats, or a master bias of other camera settings where both say."""
+    master = frames.is_master(bias[0].header)
+    for key in (*(pipeline._CAMERA_KEYS if master else ()), "NAXIS1", "NAXIS2"):
+        of_bias = pipeline._value(bias[0].header, key)
+        for flat in flats:
+            of_flat = pipeline._value(flat.header, key)
+            if None not in (of_bias, of_flat) and of_bias != of_flat:
+                raise pipeline.StackError(f"{key} differs: bias {of_bias}, flats {of_flat} ({flat.path.name})")
 
 
 def build(*, bias=None, darks=None, flats=None, out, nightly_flats: bool = False, xisf_copies: bool = False) -> dict:
@@ -110,9 +125,13 @@ def build(*, bias=None, darks=None, flats=None, out, nightly_flats: bool = False
         for path in (target, *([target.with_suffix(".xisf")] if xisf_copies else [])):
             if path.exists():
                 raise pipeline.StackError(f"{path} exists; nothing is overwritten")
-    bias_frames = frames.scan(bias, imagetyp="BIAS") or frames.scan(bias, imagetyp="MASTER BIAS") if bias else []
+    bias_frames = frames.scan(bias, imagetyp="BIAS") if bias else []
+    if bias and not bias_frames:
+        bias_frames = pipeline._raw_or_master([], frames.scan(bias, imagetyp="MASTER BIAS"), "bias")
     if flats and not bias_frames:
         raise pipeline.StackError(f"flats need the bias: no bias frames or master bias{frames.folders_only(bias)}")
+    if flats:
+        _fits_the_flats(bias_frames, [members[0] for kind, members in sets.values() if kind == "flat"])
     pipeline._check_writable(out)
     out.mkdir(parents=True, exist_ok=True)
     written = []
@@ -195,10 +214,12 @@ def _run(args) -> int:
     except Exception as error:  # noqa: BLE001 - --json still answers with its one object
         traceback.print_exc()
         return _fail(args, "internal", f"{type(error).__name__}: {error}")
-    args.record.update(inputs={kind: [str(f.path) for f in frames.scan(source, imagetyp=kind.upper())]
-                               for kind, source in (("bias", [args.bias] if args.bias else []),
-                                                    ("dark", [args.darks] if args.darks else []),
-                                                    ("flat", args.flats or []))},
+    taken = {kind: frames.scan(source, imagetyp=kind.upper())
+             for kind, source in (("bias", [args.bias] if args.bias else []),
+                                  ("dark", [args.darks] if args.darks else []), ("flat", args.flats or []))}
+    if args.bias and not taken["bias"]:  # flats were built with a master bias
+        taken["bias"] = frames.scan([args.bias], imagetyp="MASTER BIAS")
+    args.record.update(inputs={kind: [str(f.path) for f in found] for kind, found in taken.items()},
                        warnings=[f"{k} from {e['from']} ({e['frames']} frames)"
                                  for k, e in result.get("header_sources", {}).items()],
                        masters=result["masters"], outputs=[path for m in result["masters"] for path in _files(m)])

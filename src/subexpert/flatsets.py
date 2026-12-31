@@ -123,8 +123,8 @@ def camera(members) -> dict:
         found = [f.header[header] for f in members if header in f.header]
         if not found:
             continue
-        if isinstance(found[0], str):
-            out[key] = found[0] if len(set(found)) == 1 else sorted(set(found))
+        if any(isinstance(value, str) for value in found):  # "n/a" in one flat, say, among numbers
+            out[key] = found[0] if len(set(found)) == 1 else sorted(set(found), key=str)
         elif key in ("gain", "offset", "binning"):
             out[key] = found[0] if len(set(found)) == 1 else sorted(set(found))
         else:

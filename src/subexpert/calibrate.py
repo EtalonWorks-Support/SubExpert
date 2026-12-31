@@ -107,6 +107,10 @@ def master_flat(paths, bias: np.ndarray, scratch=None) -> np.ndarray:
     offset = float(np.median(bias[::8, ::8]))
     with _stacked(paths, scratch) as stack:
         medians = np.array([np.median(f[::4, ::4]) / frames.FULL_SCALE - offset for f in stack])
+        if not np.median(medians) > 0:  # one dim flat among good ones is left to the rejection
+            dim = np.flatnonzero(~(medians > 0))
+            del stack
+            raise frames.PixelError(f"{paths[dim[0]]} is no brighter than the bias: it is not a flat that can be used")
         flat = clipped_mean(stack, offset=bias, scales=np.median(medians) / medians)
         del stack
     return flat / np.float32(flat.mean(dtype=np.float64))

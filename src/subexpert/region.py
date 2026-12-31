@@ -111,7 +111,7 @@ class _Image:
 
 def _beside(path: Path, kind: str, shape):
     """The data of the file a master has beside it, or None."""
-    other = path.with_name(f"{path.stem}_{kind}.fits")
+    other = path.with_name(f"{frames.stem(path)}_{kind}.fits")
     if not other.is_file():
         return None
     with fits.open(other) as hdul:
@@ -124,8 +124,9 @@ def _beside(path: Path, kind: str, shape):
 def _open(path) -> _Image:
     path = Path(path)
     try:
+        header = frames._fits_header(path)
         with fits.open(path) as hdul:
-            header, data = hdul[0].header.copy(), hdul[0].data
+            data = frames._image_hdu(hdul).data
             if data is None or data.ndim != 2:
                 raise _Refused("inputs", f"{path} holds no two-dimensional image")
             integer = data.dtype.kind in "iu"
@@ -440,7 +441,7 @@ def extract(args) -> dict:
         if image.wcs is not None:
             header.update(image.wcs.slice((slice(y0, y0 + height), slice(x0, x0 + width))).to_header(relax=True))
         with fits.open(path) as hdul:
-            fits.writeto(files["cutout"], hdul[0].data[y0:y0 + height, x0:x0 + width], header)
+            fits.writeto(files["cutout"], frames._image_hdu(hdul).data[y0:y0 + height, x0:x0 + width], header)
         result["cutout"] = str(files["cutout"])
     files["file"].write_text(json.dumps(result, indent=1, allow_nan=False) + "\n")
     for scope in ("region", "whole_image"):  # the printed result stays short; the file has every source

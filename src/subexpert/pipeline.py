@@ -100,7 +100,11 @@ def _apart(one: float | None, other: float | None) -> float:
 
 
 def _temperature(frame) -> float | None:
-    return float(frame.header["CCD-TEMP"]) if "CCD-TEMP" in frame.header else None
+    """The frame's sensor temperature, or None; one that is not a number is refused where it is needed."""
+    if "CCD-TEMP" not in frame.header:
+        return None
+    _number(frame, "CCD-TEMP")
+    return float(frame.header["CCD-TEMP"])
 
 
 def _factor_from(frame) -> str:
@@ -422,18 +426,18 @@ def _check_camera(science, darks, bias):
 def _check_temperature(science, darks, bias, tolerance):
     """The lights within ``tolerance`` degrees of the darks' median sensor temperature, and the rest with the reason.
     None for ``excluded`` when the darks carry no temperature."""
-    dark_temps = [float(f.header["CCD-TEMP"]) for f in darks if "CCD-TEMP" in f.header]
+    dark_temps = [_temperature(f) for f in darks if "CCD-TEMP" in f.header]
     if not dark_temps:
         return science, None
     reference = float(np.median(dark_temps))
-    bias_temps = [float(f.header["CCD-TEMP"]) for f in bias if "CCD-TEMP" in f.header]
+    bias_temps = [_temperature(f) for f in bias if "CCD-TEMP" in f.header]
     for name, temps in (("darks", dark_temps), ("bias frames", [float(np.median(bias_temps))] if bias_temps else [])):
         worst = max(temps, key=lambda t: abs(t - reference), default=reference)
         if abs(worst - reference) > tolerance:
             raise StackError(f"the {name} are not all at one temperature: {worst:.1f} C against {reference:.1f} C")
     kept, excluded = [], []
     for frame in science:
-        temperature = float(frame.header.get("CCD-TEMP", reference))
+        temperature = _temperature(frame) if "CCD-TEMP" in frame.header else reference
         if abs(temperature - reference) <= tolerance:
             kept.append(frame)
         else:
@@ -796,6 +800,9 @@ def _prepare(lights, obj, flats, darks, bias, catalogue, out, settings, keep, xi
             raise HeaderError(f"{frame.path}: DATE-OBS {frame.header['DATE-OBS']!r} is not a FITS date and time") from None
         for key in (*_LIGHT_NUMBERS, *(["ANGLE"] if "ANGLE" in frame.header else [])):
             _number(frame, key)
+        for key, advice in (("EGAIN", ": give --egain"), ("SCALE", "")):
+            if not float(frame.header[key]) > 0:
+                raise StackError(f"{frame.path}: {key} must be above zero, not {frame.header[key]}{advice}")
     unknown = sorted({pair.rpartition("=")[0] for pair in settings.filter_sharpness} - set(by_filter))
     if unknown:
         raise StackError(f"filter_sharpness names no lights: {', '.join(unknown)}; there are {', '.join(by_filter)}")

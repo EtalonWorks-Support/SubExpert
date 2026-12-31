@@ -149,7 +149,7 @@ def _positions(table, date_obs: str):
     """RA and Dec (degrees) at the observation date, brightest first, from a table with one of ``_LAYOUTS``."""
     ra_name, dec_name, pmra_name, pmdec_name, magnitude, epoch = check_columns(table)
     order = np.argsort(_numbers(table, magnitude), kind="stable")     # a missing magnitude (NaN) sorts last
-    years = Time(date_obs, format="isot", scale="utc").jyear - epoch
+    years = Time(date_obs, scale="utc").jyear - epoch  # any form the run's own check of DATE-OBS takes
     ra, dec, pmra, pmdec = (np.zeros(len(order)) if name is None
                             else _numbers(table, name)[order]
                             for name in (ra_name, dec_name, pmra_name, pmdec_name))
