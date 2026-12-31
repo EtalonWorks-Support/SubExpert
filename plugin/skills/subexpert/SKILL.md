@@ -15,11 +15,11 @@ files and a JSON report. Stacking itself makes no network call and overwrites no
 Work in this order: get the tool; find the frames; **ask what the images are for**; get the calibration masters; get a
 star table; dry run; **show the user the flats table and wait for their go-ahead**; run; read the result.
 
-**Two things to do every time:**
+**Do these two things every time:**
 
 1. **Before stacking**, end your turn with the flats table (step 6) and the question whether to go ahead. Stack after
-   the user answers. This holds also when there is only one possible choice. (Told to go ahead without checking, or
-   nobody there to ask: save the table and carry on, as step 6 says.)
+   the user answers. Do this even when there is only one possible choice. (If the user told you to go ahead without
+   checking, or nobody is there to ask, save the table and carry on, as step 6 says.)
 2. **When the user asks what was done**, run `subexpert-history PROJECT` first and answer from what it prints.
 
 ## 1. Get the tool
@@ -34,15 +34,15 @@ If the command is missing, ask the user before installing it (Python 3.11 or lat
 uv tool install git+https://github.com/EtalonWorks-Support/SubExpert    # or: pipx install git+https://...
 ```
 
-To update an install, ask first, then run `uv tool install --reinstall git+https://github.com/EtalonWorks-Support/SubExpert`
-(with pipx: `pipx install --force git+https://github.com/EtalonWorks-Support/SubExpert`).
-An install made before XISF support was added needs this to get lz4 and zstandard.
+To update an install, ask first, then run `uv tool install --reinstall
+git+https://github.com/EtalonWorks-Support/SubExpert` (with pipx: `pipx install --force
+git+https://github.com/EtalonWorks-Support/SubExpert`).
 
 ## 2. Find the inputs
 
-- Lights, flats, darks and bias are FITS or XISF files. Read their headers to sort them; do not guess from file names. For
-  one line per FITS file, which needs nothing installed (an XISF file has an XML header near its start, holding the keywords as
-  `FITSKeyword` elements; some software states a value only as a `Property`):
+- Lights, flats, darks and bias are FITS or XISF files. Read their headers to sort them; do not guess from file names.
+  This prints one line per FITS file and needs nothing installed. (An XISF file has an XML header near its start, with
+  the keywords in `FITSKeyword` elements; some software gives a value only as a `Property`.)
 
   ```bash
   for f in FOLDER/*.fit*; do
@@ -53,16 +53,15 @@ An install made before XISF support was added needs this to get lz4 and zstandar
   ```
 
   Lights also need `RA`, `DEC`, `SCALE` (arcsec per pixel; else `FOCALLEN` and `XPIXSZ`), `EGAIN` and `DATE-OBS`;
-  `ANGLE` is used where there is one. `EXPTIME` stands in for `EXPOSURE`. The run says what it took from where: pass that
-  on. Lights with no `EGAIN` need `--egain` (electrons per ADU of the stored 16-bit counts): ask the user for the value,
-  or say which value you propose and why, and do not use it without their agreement.
-- `IMAGETYP` must read `LIGHT`, `FLAT`, `DARK` or `BIAS` (any case), or `MASTER FLAT` and so on for a master. A folder is
-  searched itself, not its subfolders: name every folder that holds frames.
+  `ANGLE` is used if present. `EXPTIME` is used if `EXPOSURE` is missing. The run says which substitutes it used: tell
+  the user. Lights with no `EGAIN` need `--egain` (electrons per ADU of the stored 16-bit counts): ask the user for the
+  value, or say which value you propose and why, and do not use it without their agreement.
+- `IMAGETYP` must read `LIGHT`, `FLAT`, `DARK` or `BIAS` (any case), or `MASTER FLAT` and so on for a master. Subfolders
+  are not searched, so name every folder that holds frames.
 - One run stacks one `OBJECT`. Run again for each target.
-- Never change the raw frames. If a header is wrong or missing, tell the user; with their agreement, edit copies in a new
-  folder and stack those.
-  That covers removing a header so that a run goes through. Being told to go ahead without checking is not that
-  agreement: stop and say what is wrong.
+- Never change the raw frames. If a header is wrong or missing, tell the user; with their agreement, edit copies in a
+  new folder and stack those. This includes removing a header so that a run goes through. Being told to go ahead without
+  checking is not that agreement: stop and say what is wrong.
 
 ## 3. Ask what the images are for
 
@@ -71,10 +70,9 @@ Unless the user has already said, ask once, before choosing settings:
 > Are these images for scientific work (measurements, discovery, training data), or for pleasing pictures you will
 > process further?
 
-You may fetch the star table and make a dry run first, so that the question rests on what is there.
+You may fetch the star table and make a dry run first, so that the question reflects the data available.
 
-Then say which settings you will use and why. Where nothing below says otherwise, leave the default: nobody has shown
-another value to be better.
+Then say which settings you will use and why. Leave a setting at its default unless something below says otherwise.
 
 | | Scientific | Pleasing pictures |
 | :-- | :-- | :-- |
@@ -82,27 +80,28 @@ another value to be better.
 | Star sizes between filters | leave alone | `--match-star-sizes` (closes about a third of the gap), then `subexpert-match` for colour (below) |
 | `--autocrop` | only if a tool downstream needs no empty edges | yes |
 | `--drizzle` | only if `drizzle_advice` is above 1 (below) | the same; the gain is small |
-| `--local-normalization plane` | when the sky's gradient differs between nights (moonlight, another part of the sky) | the same. It is off by default; on one field without such trouble it changed almost nothing |
-| Listed outliers | review them before accepting the removals; they may be what the user is looking for | the default removal is usually right |
-| Darks of another exposure or temperature | prefer to get matching darks; if scaling, say so with the results | scaling is usually good enough within the limits below |
+| `--local-normalization plane` | when the sky's gradient differs between nights (moonlight, another part of the sky) | the same |
+| Listed outliers | review them before accepting the removals; they may be what the user wants to find | the default removal is usually right |
+| Darks of another exposure or temperature | prefer matching darks; if you scale, say so with the results | scaling is usually good enough within the limits below |
 
-For pleasing pictures, pass `--sharpness 0.5 --autocrop`, and `--match-star-sizes` when there is more than one filter (matching then sets each filter's sharpness in place of the 0.5).
+For pleasing pictures, pass `--sharpness 0.5 --autocrop`, and `--match-star-sizes` when there is more than one filter
+(matching then sets each filter's sharpness in place of the 0.5).
 
-Synthetic luminance: one extra image from all the broadband masters of a run, for a higher signal to noise. Make it
-when the user asks for it or for the deepest single image; the masters are not changed:
+**Synthetic luminance** is one extra image, combined from all the broadband masters of a run for a higher signal to
+noise. Make it when the user asks for it or for the deepest single image. The masters are not changed:
 
 ```bash
 subexpert-luminance --report masters/M_74_report.json --out synthlum
 ```
 
-Weights come from each filter's measured star flux and sky noise, best for a star of typical colour; narrowband is left
-out unless named with `--filters`. `--sharpness` means what it does between frames; leave it at 0, as it gained little.
-On two targets a star's signal to noise rose 1.1 to 1.3 times over luminance alone, so report what was measured, not a
-promise. Do not call it a better image for measuring shapes: it mixes the filters' point spread functions. Say which
-filters went in and were left out, and their weights.
+The weights come from each filter's measured star flux and sky noise, and are best for a star of typical colour.
+Narrowband is left out unless named with `--filters`. Leave `--sharpness` at 0, because raising it gains little. On two
+targets a star's signal to noise rose 1.1 to 1.3 times over luminance alone. Report what was measured and do not promise
+a gain. Do not call it a better image for measuring shapes: it mixes the filters' point spread functions. Say which
+filters were used, with their weights, and which were left out.
 
-Colour matching, for pictures only. It blurs, so its files are not for measurement; leave luminance out to keep it
-sharp:
+**Colour matching** is for pictures only. It blurs the masters, so its files are not for measurement. Leave luminance
+out to keep it sharp:
 
 ```bash
 subexpert-match --report masters/M_74_report.json --filters Red Green Blue --out matched
@@ -110,11 +109,11 @@ subexpert-match --report masters/M_74_report.json --filters Red Green Blue --out
 
 ### Keep the project's history
 
-Every command that works on frames or masters records itself in `subexpert-history.jsonl`, which only grows. Choose one project folder, put the outputs
-inside it, and give `--project FOLDER` on the first command. Say why you chose as you did with `--note` on the command
-that acts on the choice: scientific or pleasing and the user's words for it, flats from another night or target, frames
-left in or out, a setting changed from its default. To add a note on its own, or to review what was done before (do this
-first in a project that has one):
+Every command that works on frames or masters records itself in `subexpert-history.jsonl`, which only grows. Choose one
+project folder, put the outputs inside it, and give `--project FOLDER` on the first command. Record the reasons for your
+choices with `--note` on the command that acts on them: scientific or pleasing and the user's words for it, flats from
+another night or target, frames left in or out, a setting changed from its default. To add a note on its own, or to
+review what was done before (do this first in a project that has one):
 
 ```bash
 subexpert-history PROJECT
@@ -125,50 +124,49 @@ subexpert-history PROJECT --add-note "The user asked for pleasing images: sharpn
 ## 4. Calibration masters
 
 Master bias, darks and flats are the starting point. If the user has them, give their folders. If there are only raw
-calibration frames, build the masters once and use them for every target:
+calibration frames, build the masters once and reuse them for every target:
 
 ```bash
 subexpert-masters --bias raw/bias --darks raw/dark --flats raw/flat --out calibration --json
 ```
 
 It writes `master_bias.fits`, a `master_dark_{exposure}s.fits` for each exposure and a `master_flat_{filter}.fits` for
-each filter; add `--nightly-flats` for one flat per filter and night. Then give `--flats calibration
---darks calibration --bias calibration`. A master made by other software may lack headers the checks need: prefer to
-build from raw frames. (`--cache FOLDER` on `subexpert` is another way: it keeps the masters a run builds.)
+each filter; add `--nightly-flats` for one flat per filter and night. Then give `--flats calibration --darks calibration
+--bias calibration`. A master made by other software may lack headers the checks need: prefer to build from raw frames.
+(Alternatively, `--cache FOLDER` on `subexpert` keeps the masters a run builds.)
 
-- **Darks** should match the lights' exposure and temperature, and darks and bias the lights' gain, offset, binning and
-  readout mode.
+- **Darks** should match the lights' exposure and temperature. Darks and bias must match the lights' gain, offset,
+  binning and readout mode.
 - **Flats.** Each filter gets one flat combined from all the nights' flats. `--nightly-flats` gives each light its own
   night's flat, and the combined flat to a night without its own (`flat_warning` names such nights; `flat_nights` in a
-  dry run says which flat each takes, and is empty without the option). With flats of one night only the pixels are the same either way. A night is named by the date of its evening, which may
-  differ from the date in `DATE-OBS`.
-  Use it when dust or the camera's angle changed between nights. Which flats fit which lights is for you to choose, from
-  the dry run (step 6).
+  dry run says which flat each takes, and is empty without the option). With flats from only one night, the pixels are
+  the same either way. A night is named by the date of its evening, which may differ from the date in `DATE-OBS`. Use it
+  when dust or the camera's angle changed between nights. You choose which flats fit which lights, from the dry run
+  (step 6).
 
 ### Darks of another exposure or temperature
 
 A run stops when no dark has the lights' exposure, and leaves out a light whose sensor temperature is more than 2 °C
 from the darks'. Tell the user first, and ask whether matching darks exist or can be taken. If not, `--scale-darks`
 scales another dark's current by a factor measured on the sensor's hot pixels. It needs the bias; gain, offset, binning
-and readout mode must still match; a matching dark is always used as it is; lights more than 10 °C from every dark are
-left out. Scaling up and down both work, and a longer dark is the better source.
+and readout mode must still match; a matching dark is always used unscaled; lights more than 10 °C from every dark are
+left out. Darks can be scaled up or down, but a longer dark is the better source.
 
 After the run, read each filter's `dark_factor` (lowest, median and highest) and `dark_warning`, and **warn the user**:
 
 - whenever darks were scaled at all, if the images are for scientific work: say from which exposure or temperature, and
   by what factor;
 - whenever there is a `dark_warning`: a factor outside 0.5 to 2, a dark scaled up from a shorter one (its noise is
-  scaled up too), a light more than 5 °C from its dark (checked only on simulated darks), or a factor taken from the
+  scaled up too), a light more than 5 °C from its dark (tested only on simulated darks), or a factor taken from the
   exposure ratio because there were too few hot pixels;
-- if a factor is below 0.6 or above 1.5, warned about or not: that is beyond what has been checked;
+- if a factor is below 0.6 or above 1.5, even without a `dark_warning`: that is outside the tested range;
 - if the camera has amplifier glow (a bright patch at an edge or corner of the darks): scaling does not correct it.
 
-What has been checked: one cooled camera, darks of 120 to 300 s scaled to 180 s, factors 0.6 to 1.5, where the result
-matched the real dark closely. Anything beyond that is untested.
+In tests, darks of 120 to 300 s scaled to 180 s (factors 0.6 to 1.5) closely matched the real dark.
 
 ## 5. Get a star table
 
-The plate solve needs the positions of stars around the target.
+Plate solving needs the positions of the stars around the target.
 
 **The all-sky bands** (the published star catalogue). Ask for the user's latitude (south is negative), or, without it,
 take the band the target's `DEC` falls in (`s90`, `s60`, `s30`, `n00`, `n30`, `n60`, each 30 degrees up from the name):
@@ -178,21 +176,21 @@ subexpert-fetch --out stars --latitude 45 --json
 subexpert-fetch --out stars --bands n30 --json
 ```
 
-Then give `--catalogue stars`. All-sky use takes all six bands; the four a mid-latitude site can see are about 0.8 GB,
-kept in the `--out` folder and reused for every target. If the field reaches a band that is not there, the dry run names it. If the download cannot be
-made, make a table of the field instead.
+Then give `--catalogue stars`. The four bands a mid-latitude site can see are about 0.8 GB. They are kept in the `--out`
+folder and reused for every target. If the field reaches into a missing band, the dry run names it. If the download
+fails, make a table of the field instead.
 
 **A table of one field**, from the 2MASS catalogue at IRSA. This sends the target's coordinates to IRSA: tell the user.
 Take `RA` and `DEC` (degrees) from a light's header, and a radius in arcsec of 0.75 times the frame's diagonal in pixels
-(from `NAXIS1`, `NAXIS2`) times `SCALE` (without one, 206.265 * `XPIXSZ` / `FOCALLEN`), at most 3600 (IRSA's limit: for a field wider than that allows, say that the sky coordinates may be less
-precise towards the edges). In `objstr` the `+` between the two numbers is a space; a southern declination
-keeps its minus sign, as in `objstr=83.82+-5.39`:
+(from `NAXIS1`, `NAXIS2`) times `SCALE` (without one, 206.265 * `XPIXSZ` / `FOCALLEN`), at most 3600 (IRSA's limit: for
+a field wider than that allows, say that the sky coordinates may be less precise towards the edges). In `objstr` the `+`
+between the two numbers is a space; a southern declination keeps its minus sign, as in `objstr=83.82+-5.39`:
 
 ```bash
 curl -fsS -o field-TARGET.tbl "https://irsa.ipac.caltech.edu/cgi-bin/Gator/nph-query?catalog=fp_psc&spatial=cone&objstr=RA+DEC&radius=RADIUS&radunits=arcsec&outfmt=1&selcols=ra,dec,j_m"
 ```
 
-Name the file for the target and do not write over one that exists. A good file starts with `\` lines and a column
+Name the file after the target and do not overwrite an existing one. A good file starts with `\` lines and a column
 header; IRSA reports an error, such as too large a radius, as text in the file while `curl` still succeeds.
 
 ## 6. Dry run
@@ -202,39 +200,44 @@ subexpert --lights LIGHTS --object "NAME" --flats FLATS --darks DARKS --bias BIA
     --catalogue stars --out masters --dry-run --json
 ```
 
-With a field table, give its file to `--catalogue` in place of `stars`. It reads headers, writes nothing, and gives for each filter the number of lights, flats and darks that would be used, the
-lights left out and why, the temporary disk the run needs and what is free in `--out`, and the memory. Check that the frame counts are what you expect and that the machine has the memory
-(`free` says what there is). A `disk_warning` means the disk looks short: tell the user, and free space or give another `--out`; the run is not refused, and one that does fill the disk stops
-and says so. The temporary files go in a `.stack-*` folder inside `--out`, removed when the run ends; a run that is killed
-outright can leave one behind, which later runs name in `leftover_temporary` and never delete: ask the user before removing it, once no run is using it. The masters take 4 bytes a pixel
-each.
+With a field table, give its file to `--catalogue` in place of `stars`.
 
-It also gives `calibration_dates`: the first and last evening of the lights, bias, darks and each filter's flats, and the nearest and farthest number of days between them and the lights. Show the user
-these dates. There is no age at which calibration frames stop being good; the user knows what has changed since. A master carries the date of one of its frames only, and `first` is null where no date
-can be read.
+A dry run reads headers and writes nothing. It does not look at pixels, so it cannot say whether frames will register or
+the field will solve. It gives:
 
-Where it says `temperature_left_out`, some lights are not at the darks' temperature. Say how many, how many `--scale-darks` could try and whether there are bias frames, and that scaling across
-temperatures has been tested only on simulated darks. Do not say scaling would recover them; it is the user's choice.
+- for each filter, the number of lights, flats and darks that would be used, and the lights left out and why. Check that
+  the counts are what you expect.
+- the memory needed. Check that the machine has it (`free` shows what is available).
+- the temporary disk needed and the space free in `--out`. A `disk_warning` means the disk looks short: tell the user,
+  and free space or give another `--out`. The run is not refused, but it stops with an error if the disk fills. The
+  masters also take 4 bytes a pixel each.
+- `leftover_temporary`, if a killed run left its `.stack-*` folder in `--out`. SubExpert never deletes it. Ask the user
+  before removing it, and only when no run is using it.
 
- It does not look at pixels, so it cannot say whether frames will
-register or the field will solve.
+It also gives `calibration_dates`: the first and last evening of the lights, bias, darks and each filter's flats, and
+the nearest and farthest number of days between them and the lights. Show the user these dates. Calibration frames have
+no fixed expiry age, and the user knows what has changed since they were taken. A master carries the date of only one of
+its frames, and `first` is null if no date can be read.
+
+If it gives `temperature_left_out`, some lights are not at the darks' temperature. Tell the user how many, how many
+`--scale-darks` could try, whether there are bias frames, and that scaling between temperatures has been tested only on
+simulated darks. Do not say that scaling would recover them. The choice is the user's.
 
 ### Choose the flats and show them, before stacking
 
 This is a step of its own, finished before the run command: choose the flats of every range of lights, then write the
 table below in a message to the user. A table given with the results comes too late, because the user can no longer
-change the choice without stacking again. Flats are often combined or
-taken on another night, so a light need not have flats of its own night.
+change the choice without stacking again. Flats are often combined or taken on another night, so a light need not have
+flats of its own night.
 
 The dry run's `flat_sets` lists what there is, and each filter's `light_ranges` what would be taken. Judge a set by:
 
-- **What it was taken for.** A set's name, folders and file names often say the target or session it goes with. Flats
-  of another target that share a folder are a separate set; do not mix them in without a reason.
+- **What it was taken for.** A set's name, folders and file names often say the target or session it goes with. Flats of
+  another target that share a folder are a separate set; do not mix them in without a reason.
 - **The camera.** The same gain, offset, binning and readout mode, and a close `focus_position`. A very different one,
   or a focus temperature far from the lights', suggests the optical train changed.
-- **Time.** The nearest set in date, and one taken after the lights of a session as readily as before. Flats headers
-  often give no camera angle: ask the user if the camera, filters or focuser may have been taken off or turned in
-  between.
+- **Time.** Prefer the nearest set in date, whether taken before or after the lights. Flat headers often give no camera
+  angle: ask the user if the camera, filters or focuser may have been taken off or turned in between.
 
 Give your choice with `--flats-for NIGHT=SET` for each night that should not take the default, run the dry run again,
 and make one table for each filter from that dry run's `light_ranges`:
@@ -242,19 +245,20 @@ and make one table for each filter from that dry run's `light_ranges`:
 | Lights (first to last file) | Dates | Count | Flats (first to last file) | Flat date | Count |
 |---|---|---|---|---|---|
 
-One row for each night of lights (nights in a row that take the same flats may share one), and one for each set of
-flats it takes. Under the table, list every range's `not_taken` files and `missing_numbers`, so that no range reads as
-whole when it is not. A run can leave out more frames than the dry run knew of (no registration, `max_fwhm`,
-`min_weight`): afterwards, check `excluded` and the report's `light_ranges`, and give the table again if it changed. Say why you chose each set, and what you could not tell.
+One row for each night of lights (nights in a row that take the same flats may share one), and one for each set of flats
+it takes. Under the table, list every range's `not_taken` files and `missing_numbers`, so that no range looks complete
+when it is not. A run can leave out more frames than the dry run knew of (no registration, `max_fwhm`, `min_weight`):
+afterwards, check `excluded` and the report's `light_ranges`, and give the table again if it changed. Say why you chose
+each set, and what you could not tell.
 
 **Then stop.** End your turn with the tables, those notes, the settings you will use, and "Shall I stack with these?"
-(with the question of step 3 too, if it is still open). The user checks the flats now, while a change costs nothing;
-after the run a change means stacking again. Do not start the run in the same turn.
+(with the question of step 3 too, if it is still open). A change costs nothing now, but after the run it means stacking
+again. Do not start the run in the same turn.
 
 **Where the user has already said to go ahead without checking with them, or cannot be asked** (a scheduled or batch
-job), do not stop. Save the tables and notes as `flats-table.md` in the project folder before the run command, then
-run, and give the same tables again in your summary of the result. The file is what shows the user afterwards which
-flats you meant to use before you used them.
+job), do not stop. Save the tables and notes as `flats-table.md` in the project folder before the run command, then run,
+and give the same tables again in your summary of the result. The file shows the user which flats you planned to use
+before the run.
 
 ## 7. Run
 
@@ -267,16 +271,16 @@ subexpert --lights LIGHTS --object "NAME" --flats FLATS --darks DARKS --bias BIA
 ```
 
 Allow about 10 to 15 seconds a light for a 26-megapixel camera (some 25 minutes for 120 lights): use a long timeout or
-run it in the background. Progress and the settings go to standard error with `--json`. Settings besides those chosen
-in step 3:
+run it in the background. Progress and the settings go to standard error with `--json`. Settings besides those chosen in
+step 3:
 
-- Satellite trails are looked for in every run. Where they matter, as in most work, add `--mask-trails` from the first
-  run: it leaves out only the pixels of the trails found. (Without it, run again into a new `--out` folder and deliver
-  that set.) `trails_passing` often fails a trail that is gone, because stars and
-  structure lie along it: look at one or two with `subexpert-region` rather than rerunning to make them pass.
+- Every run looks for satellite trails. For most work, add `--mask-trails` from the first run: it leaves out only the
+  pixels of the trails found. (If you ran without it, run again into a new `--out` folder and deliver that set.) The
+  trail check (`trails_passing`) often fails a trail that is gone, because stars and structure lie along it: look at one
+  or two with `subexpert-region` rather than rerunning to make them pass.
 - Leave the rejection settings at their defaults unless the user asks; `--describe` lists them all.
-- Each frame's `fwhm_px`, `eccentricity`, `relative_snr` and alignment `residual_px` are in the report. To leave bad frames out, set
-  `--max-fwhm` or `--max-eccentricity`; `excluded` then says which and why.
+- Each frame's `fwhm_px`, `eccentricity`, `relative_snr` and alignment `residual_px` are in the report. To leave bad
+  frames out, set `--max-fwhm` or `--max-eccentricity`; `excluded` then says which and why.
 - Undersampled stars (under 3 px wide) with 15 or more dithered frames may gain a little from drizzle: read
   `drizzle_advice` in the summary, and rerun with `--drizzle auto` (or a scale) if it advises more than 1.
 
@@ -288,12 +292,12 @@ Standard output is one JSON object. Before saying the run went well, check:
   `astrometry.n_matched` and `median_residual_arcsec` say how good the solve was.
 - `excluded`: lights left out, with the reason. Report them.
 - `outliers`: how many differences were listed and how many were `removed` from the masters. Report both (below).
-- For each filter: `frames_used`; `rejected_fraction`, the share of pixels rejected; `median_noise`, on the masters' 0 to
-  1 scale (times 65535 for ADU), which has no good or bad value by itself; `trails`, the trails found, and
-  `trails_passing`, those shown to be gone from the master. A trail that does not pass means "look there", not proof that
-  some is left, and none found does not prove there is none.
+- For each filter: `frames_used`; `rejected_fraction`, the share of pixels rejected; `median_noise`, on the masters' 0
+  to 1 scale (times 65535 for ADU), which has no good or bad value by itself; `trails`, the trails found, and
+  `trails_passing`, those shown to be gone from the master. A trail that does not pass is a place to look, not proof
+  that some of it is left. Finding no trails does not prove there are none.
 - `dark_warning` and `flat_warning`, where present (step 4).
-- Star widths come in three measures that do not agree with each other: each frame's `fwhm_px` (in the report),
+- Star widths are measured in three ways that do not agree with each other: each frame's `fwhm_px` (in the report),
   `star_size.fwhm_px` (stars on the finished master) and `drizzle_advice.fwhm_px` (the typical frame). Compare only like
   with like. `subexpert-match` reports a fourth, on the masters it reads. The noise figures of matched files are lower
   because blurring correlates neighbouring pixels, not because anything was gained: do not quote them as depth.
@@ -311,37 +315,38 @@ subexpert-history PROJECT            # every command, its settings, frames left 
 subexpert-history PROJECT --show ID  # one entry in full, for a detail the list does not show
 ```
 
-It is the record of what ran. Your memory of the session does not hold earlier sessions, and can differ from what the
-tool did (frames it left out, settings at their defaults). Say which parts of your answer are not in the history, such
-as your reasons where no note was kept.
+The history is the record of what ran. Your memory does not include earlier sessions, and can differ from what the tool
+did (frames it left out, settings at their defaults). Say which parts of your answer are not in the history, such as
+your reasons where no note was kept.
 
 ## Feedback
 
 When the tool fails in a way that looks like its own fault, or the user wants something it does not do, offer to draft a
-GitHub issue for them: <https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose> has a short form for a bug, a feature request and other feedback. Do not file one
-without their word, and put no file paths, places or names of theirs in it that they have not agreed to.
+GitHub issue for them: <https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose> has a short form for a bug,
+a feature request and other feedback. Do not file one without their agreement, and do not include their file paths,
+places or names unless they agree.
 
 ## XISF
 
-`subexpert`, `subexpert-masters` and `subexpert-stretch` read `.xisf` files; `subexpert-match` and `subexpert-region` do not. Add `--xisf` to `subexpert` or
-`subexpert-masters` when the user will process the masters further in software that wants XISF: each master (and its
-autocrop and drizzle images) is then also written as `.xisf` beside the FITS file, still linear, with 0 where no frame
-covers. The variance, coverage and mask files stay FITS.
+`subexpert`, `subexpert-masters` and `subexpert-stretch` read `.xisf` files; `subexpert-match` and `subexpert-region` do
+not. Add `--xisf` to `subexpert` or `subexpert-masters` when the user will process the masters further in software that
+needs XISF: each master (and its autocrop and drizzle images) is then also written as `.xisf` beside the FITS file,
+still linear, with 0 where no frame covers. The variance, coverage and mask files stay FITS.
 
 ## A stretched copy to look at
 
-When the images are for looking at, or the user wants to see a result, make a stretched copy. The linear masters stay as
-they are, and everything measured is measured on them.
+When the images are for viewing, or the user wants to see a result, make a stretched copy. The linear masters are not
+changed. Use them, not the copy, for any measurement.
 
 ```bash
 subexpert-stretch --image PROJECT/masters/NAME_Ha.fits --out PROJECT/stretched --json
 ```
 
-Settings are worked out from the image, so run the defaults first and read the JSON:
+The curve is calculated from the image, so run the defaults first and read the JSON:
 
 - `black_clipped` fails: raise `--shadows` by 0.7, at most to 5.
-- `bright_fraction` above 0.01, or the target's core is the subject: try `--curve asinh`. `bright_tail` of 3 or more says
-  there are compact bright things, which stars alone can cause.
+- `bright_fraction` above 0.01, or the target's core is the subject: try `--curve asinh`. A `bright_tail` of 3 or more
+  indicates compact bright objects, which can be ordinary stars.
 - A calmer background: `--target 0.125`; faint signal shows less.
 - Several filters of one target whose relative brightness matters: give them together with `--link`; a faint filter may
   then look nearly empty.
@@ -351,37 +356,41 @@ Settings are worked out from the image, so run the defaults first and read the J
 | Status | Code | What to do |
 | --: | :-- | :-- |
 | 0 | `ok` | Read the result. |
-| 1 | `internal` | Read the traceback on standard error; out of memory and cut-short files land here. |
+| 1 | `internal` | Read the traceback on standard error; causes include running out of memory and truncated files. |
 | 2 | `usage` | Fix the command line. |
 | 3 | `inputs` | The message names the problem: missing or mismatched calibration frames, too few lights, or an output that exists. |
 | 4 | `astrometry` | Check the star table covers the field (a missing band is named with the command to get it) and that `RA`, `DEC`, `SCALE` are right. |
 | 5 | `settings` | Fix the setting or the `--config` file. |
-| 6 | `header` | A frame lacks a header; the message names both. Do not invent values without the user's say. |
+| 6 | `header` | A frame lacks a header; the message names both. Do not supply values without the user's agreement. |
 | 7 | `io` | A file or folder cannot be read or written; check the path named. |
 
 If an output exists, choose a new `--out` folder; delete old results only if the user asks.
 
 ## Limits to tell the user about
 
-Monochrome cameras only; no blind solving; tested on one telescope and camera; see
-<https://github.com/EtalonWorks-Support/SubExpert/blob/main/docs/plate-solving.md> for how precise the sky coordinates can be expected to be.
+- Monochrome cameras only.
+- Plate solving needs approximate pointing and scale from the headers; there is no blind solving. For the accuracy of
+  the sky coordinates, see <https://github.com/EtalonWorks-Support/SubExpert/blob/main/docs/plate-solving.md>.
 
 ## Listed outliers
 
 A run writes `{object}_outliers.json`: what differs between frames and is not clearly a satellite trail, cosmic ray or
 hot pixel. The `--json` summary gives the counts and the strongest five; read the file for the rest. The tool does not
-identify anything: you decide. Look at `lineup` (a steady mover over three or more frames), `length_arcsec` and
-`angle_deg` (a short streak), `near_star` (often only a seeing change), `significance`, `removed` and `in_stack`. By
-default a listed item away from stars is removed from the master (that frame's pixels only). To change that, rerun into a
-new `--out` with `--keep-flagged` (keep all), or `--keep-outlier ID` / `--remove-outlier ID`, once per item, or many at once as `{"keep_outliers": [...]}` in a `--config` file. A `lineup` is only a suggestion: a
+identify the items: you decide what they are. Look at `lineup` (a steady mover over three or more frames),
+`length_arcsec` and `angle_deg` (a short streak), `near_star` (often only a seeing change), `significance`, `removed`
+and `in_stack`. By default a listed item away from stars is removed from the master (that frame's pixels only). To
+change that, rerun into a new `--out` with `--keep-flagged` (keep all), or `--keep-outlier ID` / `--remove-outlier ID`,
+once per item, or many at once as `{"keep_outliers": [...]}` in a `--config` file. A `lineup` is only a suggestion: a
 group that stays at one place, or lies along the frame's edge, is usually a star. Ids under `long_streaks` are not in
-`items`. `--flag-sigma` sets the sensitivity (higher lists fewer);
-`--min-trail-length` (arcsec) sets from which length a trail is taken as a satellite's.
+`items`. `--flag-sigma` sets the sensitivity (higher lists fewer); `--min-trail-length` (arcsec) sets the length from
+which a trail counts as a satellite's.
 
-## Looking at a piece of an image
+## Looking at part of an image
 
-You cannot read FITS directly, and `subexpert-region` and `subexpert-match` read FITS only, so `subexpert-region --compare` does not work where the lights are XISF. `subexpert-region` writes a square of a frame or master as a PNG you can view, with
-statistics as JSON. The square is 16 to 1024 px: there is no preview of a whole frame. Use it to check a master, or to look into a listed outlier before deciding about it:
+You cannot read FITS directly. `subexpert-region` writes a square of a frame or master as a PNG you can view, with
+statistics as JSON. It reads FITS only, so `--compare` does not work with XISF lights. The square is 16 to 1024 px, so
+there is no preview of a whole frame. Use it to check a master, or to look into a listed outlier before deciding about
+it:
 
 ```bash
 subexpert-region --image masters/M_74_Lum.fits --pixel 2000 1500 --size 128 --out look --json
@@ -390,17 +399,16 @@ subexpert-region --report masters/M_74_report.json --item Lum-3-3833-2661 --comp
 
 - View the `picture` file (and `comparison`, the same sky from every frame; its panels are listed in order, the master
   first).
-- **`region` statistics are of the extracted pixels only. `whole_image` statistics are of the whole image.** Never report
-  one as the other; say which you are quoting.
+- **`region` statistics are of the extracted pixels only. `whole_image` statistics are of the whole image.** Never
+  report one as the other; say which you are quoting.
 - A `psf` with `fwhm_px` null means too few stars there; read its `reason`. Do not fill it from `whole_image`.
 - Frame panels of a comparison are raw frames (ADU, not calibrated) resampled to the master's grid; the master is in
   ADU/65535.
 - Write each look to a new `--out` folder, or to one that does not hold its files; nothing is overwritten.
-- `std` and `robust_sigma` include galaxies, nebulae and stars. For noise quote `noise_from_variance` (a subexpert
-  master), of the same block; the report's `median_noise` is a whole-image figure.
+- `std` and `robust_sigma` include galaxies, nebulae and stars. For noise, quote `noise_from_variance` from the same
+  block (SubExpert masters only); the report's `median_noise` is a whole-image figure.
 - A `psf` with a `caution` rests on few or disagreeing stars: say so, or take a larger `--size`. The default 64 px often
   holds too few stars; 512 or more usually holds enough.
-- To compare a region with the image, use this tool's `region` and `whole_image`: the run report's own widths are measured
-  differently.
+- To compare a region with the image, use this tool's `region` and `whole_image`: the run report's own widths are
+  measured differently.
 - With `--item`, `region` is the box around the item, not the item: the item's own numbers are in `item`.
-
