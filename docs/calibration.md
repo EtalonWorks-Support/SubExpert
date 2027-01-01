@@ -59,7 +59,7 @@ By default, a run stops if there is no dark of the lights' exposure, and lights 
 
 - A dark with the light's own exposure and temperature is always used unscaled.
 - Otherwise, SubExpert prefers a dark at the light's temperature. Among those, it prefers one of the light's exposure, then the nearest longer exposure, then the longest available.
-- The factor is measured on the light itself, by comparing the sensor's hot pixels with their neighbours, so it covers both exposure and temperature. If there are too few hot pixels to measure, the ratio of the exposures is used. In that case, a light at another temperature than the dark stops the run.
+- The factor is measured on the light itself, by comparing the sensor's hot pixels with their neighbors, so it covers both exposure and temperature. If there are too few hot pixels to measure, the ratio of the exposures is used. In that case, a light at another temperature than the dark stops the run.
 - A light more than 10 °C from every dark is left out.
 
 The report records each frame's `dark_exposure_s`, `dark_factor` and `dark_factor_from` (`hot pixels`, `exposure ratio` or `not scaled`). The master's header records `DARKSCL` (the median factor), `DARKSRC` (the exposure of most of the scaled darks) and `DARKHOW` (how the factors were found).

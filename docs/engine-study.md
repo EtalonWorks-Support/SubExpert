@@ -63,7 +63,7 @@ already close to what a caller-supplied pool needs.
 (for example 673, 782, 993, 1156). `cli` gets clean `--json` output by redirecting standard output (`cli.py` line
 204). Warnings carry no code, and some are only printed, not put in the report.
 
-**Cancelling.** [`stopping.py`](../src/subexpert/stopping.py) turns signals into `SystemExit`, which unwinds and removes
+**Canceling.** [`stopping.py`](../src/subexpert/stopping.py) turns signals into `SystemExit`, which unwinds and removes
 temporary files. It works only on the main thread. A program that embeds the run has no way to stop it.
 
 **Errors.** There are specific exception classes (`StackError`, `HeaderError`, `AstrometryError`, `SettingsError`,
@@ -117,7 +117,7 @@ report = engine.run(plan, host, sink)
 | `frames` | Four lists, by role: lights, darks, bias, flats. Each record has a full path-like `name` (used in the report and to tell flat sets apart), the `header` as `frames` fills it with where each filled value came from, whether it is raw or a ready master and in which format, `read()` (16-bit counts for a raw frame, floating point for a master), and size and time of change for the master cache. Records must be usable from a worker |
 | `catalogue` | A star table, or a reader with three calls: check that it covers the regions of all lights (before any work), return the stars of one region, and state its version |
 | `resources.cache` | The master cache of `--cache`, or none. The report records what was built and reused |
-| `resources.names` | What the report calls the outputs and the catalogue. Today the report holds their paths |
+| `resources.names` | What the report calls the outputs and the catalog. Today the report holds their paths |
 | `settings` | Today's `Settings`, checked when built |
 | `host.store` | Working storage, for single images (masters, calibrated lights, medians) and for stacks. Stack operations: create, shape, read one frame, read some rows of all frames, write one frame, write some rows of all frames, set or OR some pixels of one frame, delete. Must be usable from a worker (picklable) |
 | `host.pool` | Anything with `map(function, jobs)` that keeps order. A serial one needs no processes |
@@ -213,7 +213,7 @@ The existing tests stay as the second check. Those that call private functions w
 | 3 | Split `pipeline.py` into planning, one filter's stacking, the driver, and output writing. Moves only | Medium | None |
 | 4 | Take the pool, worker count and memory budget as arguments. Add a serial pool | Small | None with defaults. Serial: per-frame steps up to about 4 times slower |
 | 5 | Put the working files behind the store. Replace writes through views with explicit writes. Add a second store that uses plain reads and writes | Large | None with the memory-mapped store. The plain store holds extra copies (a 26 megapixel frame is 104 MB as floats) and may be slower; measure it |
-| 6 | Take frames and the catalogue as records and readers, including master building (`calibrate.master` takes paths today); send results to a sink | Medium | None expected |
+| 6 | Take frames and the catalog as records and readers, including master building (`calibrate.master` takes paths today); send results to a sink | Medium | None expected |
 | 7 | Expose the per-frame steps the workers use; add cancel checks | Small | None |
 | 8 | Only when a second program has used it: promise the interface | | |
 

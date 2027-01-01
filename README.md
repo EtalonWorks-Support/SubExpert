@@ -1,4 +1,4 @@
-# EtalonWorks™ SubExpert: an agent-first calibration and stacking tool
+# SubExpert: an agent-first calibration and stacking tool
 
 > **Work in progress.** SubExpert is not released yet. Commands, settings, output formats and results may still change.
 
@@ -79,13 +79,13 @@ See the [documentation index](docs/README.md).
 
 [Open a GitHub issue](https://github.com/EtalonWorks-Support/SubExpert/issues/new/choose) and choose a form.
 
-## Licence
+## License
 
-SubExpert is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 EtalonWorks LLC (see [NOTICE](NOTICE)). The licence does not grant any right to the EtalonWorks name or logos. Contributions are accepted under the same licence.
+SubExpert is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 EtalonWorks LLC (see [NOTICE](NOTICE)). The license does not grant any right to the EtalonWorks name or logos. Contributions are accepted under the same license.
 
-The star catalogue files in the separate `star-catalog-v1` release are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They are selected and repackaged by EtalonWorks LLC from the public-domain 2MASS All-Sky Point Source Catalog, without endorsement by NASA or Caltech.
+The star catalog files in the separate `star-catalog-v1` release are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They are selected and repackaged by EtalonWorks LLC from the public-domain 2MASS All-Sky Point Source Catalog, without endorsement by NASA or Caltech.
 
-## Acknowledgements
+## Acknowledgments
 
 This tool can use the 2MASS Point Source Catalog. This publication makes use of data products from the Two Micron All Sky Survey, which is a joint project of the University of Massachusetts and the Infrared Processing and Analysis Center/California Institute of Technology, funded by the National Aeronautics and Space Administration and the National Science Foundation. (Skrutskie et al. 2006, AJ 131, 1163.)
 

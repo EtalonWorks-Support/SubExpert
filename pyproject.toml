@@ -1,7 +1,7 @@
 [project]
 name = "subexpert"
 version = "0.1.0"
-description = "EtalonWorks™ SubExpert: calibrate and stack raw monochrome frames into linear masters, from the command line"
+description = "SubExpert: calibrate and stack raw monochrome frames into linear masters, from the command line"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

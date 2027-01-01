@@ -48,7 +48,7 @@ Each setting has a flag and can also be set in a JSON file given with `--config`
 
 ## Frame weights and frame limits
 
-A frame's weight is `1 / noise²`, where the noise is its sky noise on the common flux scale. This gives the deepest master. With `sharpness` above 0, the weight is also multiplied by `(best width / width)^(2 × sharpness)`, where width is the frame's star width, measured on bright stars it shares with the filter's best frame. At 1, the weight is proportional to `1 / (noise × width)²`, which favours a sharper master over a deeper one. The report gives each frame's weight and star width, and the master's header gives the factor (`SHARPWT`).
+A frame's weight is `1 / noise²`, where the noise is its sky noise on the common flux scale. This gives the deepest master. With `sharpness` above 0, the weight is also multiplied by `(best width / width)^(2 × sharpness)`, where width is the frame's star width, measured on bright stars it shares with the filter's best frame. At 1, the weight is proportional to `1 / (noise × width)²`, which favors a sharper master over a deeper one. The report gives each frame's weight and star width, and the master's header gives the factor (`SHARPWT`).
 
 For every frame, the report gives the star width (`fwhm_px`), `eccentricity` (the median over bright stars; 0 is round) and `relative_snr` (1 for the filter's best frame). A frame left out by `min_weight`, `max_fwhm` or `max_eccentricity` is listed under `excluded` with the reason and its measurements, which are relative to the full set of frames.
 
@@ -56,7 +56,7 @@ Noise makes the stars in faint frames measure as slightly elongated, so check a 
 
 ## Star sizes across filters
 
-If stars are wider in one filter than in another, they have coloured rims when the masters are combined. Two flags reduce this by weighting:
+If stars are wider in one filter than in another, they have colored rims when the masters are combined. Two flags reduce this by weighting:
 
 - `--filter-sharpness NAME=F` gives one filter its own sharpness factor.
 - `--match-star-sizes` chooses every filter's factor to bring the masters' star widths as close as weighting allows. No filter is weighted to be wider. A filter set with `--filter-sharpness` keeps its factor and the others are matched to its width. For the rest, matching replaces `sharpness`.

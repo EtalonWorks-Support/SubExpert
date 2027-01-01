@@ -1,4 +1,4 @@
-# EtalonWorks™ SubExpert documentation
+# SubExpert documentation
 
 > **Work in progress.** SubExpert is not released yet. Commands, settings, output formats and results may still change.
 

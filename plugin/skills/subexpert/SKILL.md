@@ -1,10 +1,10 @@
 ---
 name: subexpert
-description: Calibrate and stack raw monochrome astronomy frames (FITS or XISF lights, flats, darks, bias) into linear master images with the EtalonWorks™ SubExpert command-line tool (subexpert). Use when asked to stack, integrate or calibrate astrophotography or telescope frames, or to make masters from a night's lights.
+description: Calibrate and stack raw monochrome astronomy frames (FITS or XISF lights, flats, darks, bias) into linear master images with the SubExpert command-line tool (subexpert). Use when asked to stack, integrate or calibrate astrophotography or telescope frames, or to make masters from a night's lights.
 license: Apache-2.0
 ---
 
-# Stacking with EtalonWorks™ SubExpert
+# Stacking with SubExpert
 
 `subexpert` turns one target's raw monochrome lights into one linear master per filter, with variance, coverage and mask
 files and a JSON report. Stacking itself makes no network call and overwrites nothing.
@@ -77,7 +77,7 @@ Then say which settings you will use and why. Leave a setting at its default unl
 | | Scientific | Pleasing pictures |
 | :-- | :-- | :-- |
 | `--sharpness` (narrower stars against noise) | 0, the default: the deepest master | 0.5. On one field it narrowed stars 5 to 10 % for 3 to 6 % more noise; 1 gave 8 to 18 % for 10 to 20 % more |
-| Star sizes between filters | leave alone | `--match-star-sizes` (closes about a third of the gap), then `subexpert-match` for colour (below) |
+| Star sizes between filters | leave alone | `--match-star-sizes` (closes about a third of the gap), then `subexpert-match` for color (below) |
 | `--autocrop` | only if a tool downstream needs no empty edges | yes |
 | `--drizzle` | only if `drizzle_advice` is above 1 (below) | the same; the gain is small |
 | `--local-normalization plane` | when the sky's gradient differs between nights (moonlight, another part of the sky) | the same |
@@ -94,13 +94,13 @@ noise. Make it when the user asks for it or for the deepest single image. The ma
 subexpert-luminance --report masters/M_74_report.json --out synthlum
 ```
 
-The weights come from each filter's measured star flux and sky noise, and are best for a star of typical colour.
+The weights come from each filter's measured star flux and sky noise, and are best for a star of typical color.
 Narrowband is left out unless named with `--filters`. Leave `--sharpness` at 0, because raising it gains little. On two
 targets a star's signal to noise rose 1.1 to 1.3 times over luminance alone. Report what was measured and do not promise
 a gain. Do not call it a better image for measuring shapes: it mixes the filters' point spread functions. Say which
 filters were used, with their weights, and which were left out.
 
-**Colour matching** is for pictures only. It blurs the masters, so its files are not for measurement. Leave luminance
+**Color matching** is for pictures only. It blurs the masters, so its files are not for measurement. Leave luminance
 out to keep it sharp:
 
 ```bash
@@ -168,7 +168,7 @@ In tests, darks of 120 to 300 s scaled to 180 s (factors 0.6 to 1.5) closely mat
 
 Plate solving needs the positions of the stars around the target.
 
-**The all-sky bands** (the published star catalogue). Ask for the user's latitude (south is negative), or, without it,
+**The all-sky bands** (the published star catalog). Ask for the user's latitude (south is negative), or, without it,
 take the band the target's `DEC` falls in (`s90`, `s60`, `s30`, `n00`, `n30`, `n60`, each 30 degrees up from the name):
 
 ```bash
@@ -180,10 +180,10 @@ Then give `--catalogue stars`. The four bands a mid-latitude site can see are ab
 folder and reused for every target. If the field reaches into a missing band, the dry run names it. If the download
 fails, make a table of the field instead.
 
-**A table of one field**, from the 2MASS catalogue at IRSA. This sends the target's coordinates to IRSA: tell the user.
+**A table of one field**, from the 2MASS catalog at IRSA. This sends the target's coordinates to IRSA: tell the user.
 Take `RA` and `DEC` (degrees) from a light's header, and a radius in arcsec of 0.75 times the frame's diagonal in pixels
 (from `NAXIS1`, `NAXIS2`) times `SCALE` (without one, 206.265 * `XPIXSZ` / `FOCALLEN`), at most 3600 (IRSA's limit: for
-a field wider than that allows, say that the sky coordinates may be less precise towards the edges). In `objstr` the `+`
+a field wider than that allows, say that the sky coordinates may be less precise toward the edges). In `objstr` the `+`
 between the two numbers is a space; a southern declination keeps its minus sign, as in `objstr=83.82+-5.39`:
 
 ```bash
@@ -248,7 +248,7 @@ and make one table for each filter from that dry run's `light_ranges`:
 One row for each night of lights (nights in a row that take the same flats may share one), and one for each set of flats
 it takes. Under the table, list every range's `not_taken` files and `missing_numbers`, so that no range looks complete
 when it is not. A run can leave out more frames than the dry run knew of (no registration, `max_fwhm`, `min_weight`):
-afterwards, check `excluded` and the report's `light_ranges`, and give the table again if it changed. Say why you chose
+afterward, check `excluded` and the report's `light_ranges`, and give the table again if it changed. Say why you chose
 each set, and what you could not tell.
 
 **Then stop.** End your turn with the tables, those notes, the settings you will use, and "Shall I stack with these?"
@@ -300,7 +300,7 @@ Standard output is one JSON object. Before saying the run went well, check:
 - Star widths are measured in three ways that do not agree with each other: each frame's `fwhm_px` (in the report),
   `star_size.fwhm_px` (stars on the finished master) and `drizzle_advice.fwhm_px` (the typical frame). Compare only like
   with like. `subexpert-match` reports a fourth, on the masters it reads. The noise figures of matched files are lower
-  because blurring correlates neighbouring pixels, not because anything was gained: do not quote them as depth.
+  because blurring correlates neighboring pixels, not because anything was gained: do not quote them as depth.
 
 Tell the user where the masters and the report are, and what was left out.
 

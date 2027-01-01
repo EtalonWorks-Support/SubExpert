@@ -16,8 +16,8 @@ Stars are found on calibrated frames, after bias, dark, flat and hot pixel corre
 
 - The sky background is measured over a coarse mesh and subtracted.
 - A lightly smoothed copy of the frame is searched for connected groups of pixels well above its noise.
-- Each star's position is its **weighted centre**: the average position of the light around it, weighted by a soft circular window that is recentred and resized a few times. This places a star to a fraction of a pixel.
-- Saturated stars are not used for alignment, because a clipped, flat-topped star has a poorly defined centre.
+- Each star's position is its **weighted center**: the average position of the light around it, weighted by a soft circular window that is recentered and resized a few times. This places a star to a fraction of a pixel.
+- Saturated stars are not used for alignment, because a clipped, flat-topped star has a poorly defined center.
 - Detections much narrower than the frame's stars, such as cosmic rays and remaining hot pixels, are dropped.
 
 Up to 2,000 of the brightest usable stars are kept from each frame.
@@ -54,7 +54,7 @@ The fit says where each pixel of the reference grid falls in the frame. The valu
 - Each frame is resampled **once**, directly from its calibrated pixels.
 - A sharp kernel like this can leave dark rings around stars. Where its negative lobes would remove a large part of the value, SubExpert uses only the positive ones.
 - Where a frame does not cover the reference grid, it contributes nothing.
-- Interpolation correlates the noise of neighbouring pixels.
+- Interpolation correlates the noise of neighboring pixels.
 
 With `--drizzle`, the drizzled master is built with the same fits from the calibrated frames' own pixels, not from the resampled frames.
 
@@ -69,7 +69,7 @@ For each frame used, the report records:
 
 The [history](history.md) also keeps each frame's residual, and `subexpert-history` shows the range for each filter, leaving out the reference frame.
 
-Most of the residual usually comes from uncertainty in the measured star centres, not from a poor fit, so frames with faint or bloated stars have higher values. Compare it only between frames of the same filter. It does not affect weights or rejection.
+Most of the residual usually comes from uncertainty in the measured star centers, not from a poor fit, so frames with faint or bloated stars have higher values. Compare it only between frames of the same filter. It does not affect weights or rejection.
 
 ## 7. Plate solving
 
@@ -77,7 +77,7 @@ Most of the residual usually comes from uncertainty in the measured star centres
 
 ## Limits
 
-- **Curved distortion is not corrected between frames.** Optical distortion curves straight lines, which a projective fit cannot correct. The distortion largely cancels when two frames point almost the same way, but less so after a large dither, a change of framing between nights or a meridian flip. Stars near the corners may then match less well than those near the centre. On five test targets, this widened stars by less than 0.1% in every part of the frame. The effect can be larger with a wider field or a much larger change of framing.
+- **Curved distortion is not corrected between frames.** Optical distortion curves straight lines, which a projective fit cannot correct. The distortion largely cancels when two frames point almost the same way, but less so after a large dither, a change of framing between nights or a meridian flip. Stars near the corners may then match less well than those near the center. On five test targets, this widened stars by less than 0.1% in every part of the frame. The effect can be larger with a wider field or a much larger change of framing.
 - **The 1 pixel limit is an average** over the matched stars. Some parts of the frame may fit less well.
 - **The masters keep the reference frame's distortion.** The distortion terms in the header describe it, but the pixels are not corrected.
 - **All frames in a run must be the same size.**

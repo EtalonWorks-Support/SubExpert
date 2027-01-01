@@ -20,11 +20,11 @@ Only files directly inside a folder are read, not those in its subfolders. If no
 
 ## The star table
 
-`--catalogue` takes either a table of the field or a folder of the all-sky catalogue.
+`--catalogue` takes either a table of the field or a folder of the all-sky catalog.
 
 **A table of the field** can be in any format Astropy reads, and should cover a cone slightly wider than the frame. Use the [2MASS Point Source Catalog](https://irsa.ipac.caltech.edu/Missions/2mass.html), with the columns `ra`, `dec` and `j_m` (from IRSA) or `RAJ2000`, `DEJ2000` and `Jmag` (from VizieR). UCAC4 and Gaia DR3 columns are also accepted.
 
-**The all-sky catalogue** comes in six bands of declination. `subexpert-fetch` downloads the bands you need:
+**The all-sky catalog** comes in six bands of declination. `subexpert-fetch` downloads the bands you need:
 
 ```bash
 subexpert-fetch --out stars/ --latitude 45
@@ -46,7 +46,7 @@ subexpert ... --catalogue stars/
 
 If the field reaches into a band you do not have, SubExpert names the band and the command that downloads it. A dry run makes the same check.
 
-The bands come from the [star catalogue release](https://github.com/EtalonWorks-Support/SubExpert/releases/tag/star-catalog-v1) (version 1.0), which holds up to 3,000 stars per square degree. Another source can be given with `--url` and `--sha256`. The catalogue has its own version number, which the run report records. SubExpert reads catalogue format 1 and refuses any other. The layout is described in [`catalogue.py`](../src/subexpert/catalogue.py).
+The bands come from the [star catalog release](https://github.com/EtalonWorks-Support/SubExpert/releases/tag/star-catalog-v1) (version 1.0), which holds up to 3,000 stars per square degree. Another source can be given with `--url` and `--sha256`. The catalog has its own version number, which the run report records. SubExpert reads catalog format 1 and refuses any other. The layout is described in [`catalogue.py`](../src/subexpert/catalogue.py).
 
 `subexpert-fetch` checks each file's SHA-256, overwrites nothing and skips files that are already there. If a download fails, the bands already checked are kept, and running the command again fetches the rest. It accepts `--json`, and its exit statuses are 0 (done), 1 (unforeseen error), 2 (invalid command line), 5 (unusable address, checksum or location) and 7 (download or file error). It is the only command that uses the network.
 
