@@ -56,6 +56,8 @@ git+https://github.com/EtalonWorks-Support/SubExpert`).
   `ANGLE` is used if present. `EXPTIME` is used if `EXPOSURE` is missing. The run says which substitutes it used: tell
   the user. Lights with no `EGAIN` need `--egain` (electrons per ADU of the stored 16-bit counts): ask the user for the
   value, or say which value you propose and why, and do not use it without their agreement.
+  Being told to go ahead without checking is not agreement to a value, even one found in the flats or darks: stop and
+  ask.
 - `IMAGETYP` must read `LIGHT`, `FLAT`, `DARK` or `BIAS` (any case), or `MASTER FLAT` and so on for a master. Subfolders
   are not searched, so name every folder that holds frames.
 - One run stacks one `OBJECT`. Run again for each target.
