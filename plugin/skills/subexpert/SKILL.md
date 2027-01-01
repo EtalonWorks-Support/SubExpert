@@ -47,7 +47,7 @@ git+https://github.com/EtalonWorks-Support/SubExpert`).
   ```bash
   for f in FOLDER/*.fit*; do
     printf '%s: ' "$f"
-    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|EXPTIME|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS|RA|DEC|SCALE|FOCALLEN|XPIXSZ|EGAIN|ANGLE) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
+    head -c 28800 "$f" | fold -w 80 | grep -aE "^(IMAGETYP|OBJECT|FILTER|EXPOSURE|EXPTIME|CCD-TEMP|GAIN|OFFSET|XBINNING|YBINNING|READOUTM|DATE-OBS|RA|DEC|SCALE|FOCALLEN|XPIXSZ|EGAIN|ANGLE|BAYERPAT) *=" | cut -d/ -f1 | tr -s ' ' | tr '\n' ' '
     echo
   done
   ```
@@ -60,6 +60,10 @@ git+https://github.com/EtalonWorks-Support/SubExpert`).
   ask.
 - `IMAGETYP` must read `LIGHT`, `FLAT`, `DARK` or `BIAS` (any case), or `MASTER FLAT` and so on for a master. Subfolders
   are not searched, so name every folder that holds frames.
+- **Color cameras are not supported yet.** A `BAYERPAT` header marks a frame from a color camera, and a run refuses such
+  lights. Stop and tell the user that SubExpert stacks only monochrome frames for now. Do not stack the frames another
+  way, such as with a script of your own, unless the user asks for that, even if you were told to go ahead without
+  checking. Do not remove the header to get a run through unless the user confirms that the camera is monochrome.
 - One run stacks one `OBJECT`. Run again for each target.
 - Never change the raw frames. If a header is wrong or missing, tell the user; with their agreement, edit copies in a
   new folder and stack those. This includes removing a header so that a run goes through. Being told to go ahead without
@@ -370,7 +374,7 @@ If an output exists, choose a new `--out` folder; delete old results only if the
 
 ## Limits to tell the user about
 
-- Monochrome cameras only.
+- Monochrome cameras only. Color cameras are not supported yet.
 - Plate solving needs approximate pointing and scale from the headers; there is no blind solving. For the accuracy of
   the sky coordinates, see <https://github.com/EtalonWorks-Support/SubExpert/blob/main/docs/plate-solving.md>.
 
