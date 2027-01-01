@@ -44,6 +44,24 @@ With `--json`, a failure prints `{"status": "error", "code": ..., "message": ...
 
 Ctrl-C stops any command except `subexpert-history`, removes its temporary files and exits with status 130, without printing JSON. This can take a few seconds while frames in progress finish. SIGTERM (143) and, outside Windows, closing the terminal (129) do the same.
 
+## Claude Code plugin
+
+This repository is also a plugin marketplace for [Claude Code](https://code.claude.com/docs). The plugin holds the skill file below, not the tool: the skill asks before it installs the tool.
+
+```bash
+claude plugin marketplace add EtalonWorks-Support/SubExpert
+claude plugin install subexpert@etalonworks
+```
+
+Then start a new session, or run `/reload-plugins` in an open one, and ask Claude to stack your frames. To update the plugin:
+
+```bash
+claude plugin marketplace update etalonworks
+claude plugin update subexpert@etalonworks
+```
+
+The plugin has no version number yet, so each new commit on `main` counts as an update. Updating the plugin does not update the tool: see [Install](../README.md#install).
+
 ## The skill file
 
 [`plugin/skills/subexpert/SKILL.md`](../plugin/skills/subexpert/SKILL.md) teaches an AI agent how to use these tools: which calibration masters to use, what to ask you first, when to warn about scaled darks, and how to read the results.

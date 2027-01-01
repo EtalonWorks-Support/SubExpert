@@ -1,0 +1,14 @@
+{
+  "name": "etalonworks",
+  "description": "Plugins from EtalonWorks",
+  "owner": {
+    "name": "EtalonWorks LLC"
+  },
+  "plugins": [
+    {
+      "name": "subexpert",
+      "source": "./plugin",
+      "description": "Calibrate and stack raw monochrome astronomy frames into linear masters with the SubExpert command-line tool"
+    }
+  ]
+}

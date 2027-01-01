@@ -1,0 +1,12 @@
+{
+  "name": "subexpert",
+  "displayName": "SubExpert",
+  "description": "Calibrate and stack raw monochrome astronomy frames into linear masters with the SubExpert command-line tool",
+  "author": {
+    "name": "EtalonWorks LLC"
+  },
+  "homepage": "https://github.com/EtalonWorks-Support/SubExpert",
+  "repository": "https://github.com/EtalonWorks-Support/SubExpert",
+  "license": "Apache-2.0",
+  "keywords": ["astronomy", "astrophotography", "image-stacking", "calibration", "fits"]
+}

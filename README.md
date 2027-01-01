@@ -59,6 +59,8 @@ To update a clone, run `git pull`, then `pip install .` or `uv tool install --re
 uv tool install --reinstall git+https://github.com/EtalonWorks-Support/SubExpert
 ```
 
+To use SubExpert from Claude Code, install the [plugin](docs/agents.md#claude-code-plugin).
+
 ## First run
 
 You need lights, flats for each filter, darks of each exposure the lights use, bias frames, and a table of the field's stars:
